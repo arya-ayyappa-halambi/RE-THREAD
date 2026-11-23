@@ -1,5 +1,5 @@
 import type { Listing, Category, ClothingType, Condition, Occasion } from '@/shared/types';
-import { getImageUrl } from '@/shared/lib/image';
+import { getClothingImageUrl } from '@/shared/lib/clothingImages';
 import { SALE_LISTINGS_PART_1 } from './listingsSale.data';
 
 const BRANDS = ['Zara', 'H&M', 'Levi\'s', 'Allen Solly', 'Fabindia', 'Biba', 'Nike', 'Adidas', 'Uniqlo', 'Puma', 'W', 'Van Heusen'];
@@ -49,7 +49,7 @@ function generateRemainingSaleListings(): Listing[] {
       size: ['S', 'M', 'L', 'XL', '32', '34'][(i * 2) % 6]!,
       condition,
       color: ['Black', 'White', 'Navy Blue', 'Olive Green', 'Earthy Brown', 'Maroon'][i % 6]!,
-      images: [getImageUrl(`sale-${i}-a`, 600, 800), getImageUrl(`sale-${i}-b`, 600, 800)],
+      images: [getClothingImageUrl(typeObj.type, i), getClothingImageUrl(typeObj.type, i + 1)],
       price: typeObj.basePrice + (i % 5) * 50,
       mrp: typeObj.mrp,
       returnPolicy: { enabled: returnEnabled, windowDays: returnEnabled ? 3 : 0 },
@@ -64,4 +64,3 @@ function generateRemainingSaleListings(): Listing[] {
 }
 
 export const ALL_SALE_LISTINGS: Listing[] = generateRemainingSaleListings();
-

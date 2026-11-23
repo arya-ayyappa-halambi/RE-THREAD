@@ -9,38 +9,23 @@ import { getNow } from '@/shared/lib/format';
 
 function updateOverdueDues(rental: RentalBooking, listings: Listing[]): RentalBooking {
   if (rental.status === 'closed') return rental;
-  const now = getNow();
-  const endDate = new Date(rental.endDate);
+  const now = getNow(), endDate = new Date(rental.endDate);
   if (now <= endDate) return rental;
-
   const overdueDays = Math.floor((now.getTime() - endDate.getTime()) / (1000 * 60 * 60 * 24));
   if (overdueDays <= 0) return rental;
 
   const listing = listings.find((l) => l.id === rental.listingId);
-  const lateFeePerDay = listing?.rental?.lateFeePerDay ?? 400;
-  const totalLateFee = overdueDays * lateFeePerDay;
+  const totalLateFee = overdueDays * (listing?.rental?.lateFeePerDay ?? 400);
+  const existing = rental.dues.find((d) => d.kind === 'late-fee' && !d.paid);
+  let dues = [...rental.dues];
 
-  const existingLateFee = rental.dues.find((d) => d.kind === 'late-fee' && !d.paid);
-  let updatedDues = [...rental.dues];
-
-  if (existingLateFee) {
-    updatedDues = updatedDues.map((d) =>
-      d.kind === 'late-fee' && !d.paid ? { ...d, amount: Math.max(d.amount, totalLateFee) } : d
-    );
+  if (existing) {
+    dues = dues.map((d) => d.kind === 'late-fee' && !d.paid ? { ...d, amount: Math.max(d.amount, totalLateFee) } : d);
   } else if (!rental.dues.some((d) => d.kind === 'late-fee' && d.paid)) {
-    updatedDues.push({
-      kind: 'late-fee',
-      amount: totalLateFee,
-      paid: false,
-      accruedAt: now.toISOString(),
-    });
+    dues.push({ kind: 'late-fee', amount: totalLateFee, paid: false, accruedAt: now.toISOString() });
   }
 
-  return {
-    ...rental,
-    status: 'overdue',
-    dues: updatedDues,
-  };
+  return { ...rental, status: 'overdue', dues };
 }
 
 export const rentalsMock: RentalsContract = {
@@ -63,18 +48,13 @@ export const rentalsMock: RentalsContract = {
     await simulateLatency();
     const listings = db.get<Listing[]>('listings') ?? [];
     const listing = listings.find((l) => l.id === listingId);
-    if (!listing || !listing.rental) throw new AppError('not-found', 'Listing not found or not a rental.');
+    if (!listing?.rental) throw new AppError('not-found', 'Listing not found or not a rental.');
     const tier = listing.rental.tiers.find((t) => t.days === tierDays);
     if (!tier) throw new AppError('invalid-tier', 'Invalid rental tier.');
     const courier = delivery === 'courier' ? COURIER_CHARGE_FLAT : COURIER_CHARGE_MEETUP;
+    const deposit = listing.rental.securityDeposit;
     return {
-      pricing: {
-        items: tier.price,
-        courier,
-        discount: 0,
-        deposit: listing.rental.securityDeposit,
-        total: tier.price + courier + listing.rental.securityDeposit,
-      },
+      pricing: { items: tier.price, courier, discount: 0, deposit, total: tier.price + courier + deposit },
       availableDates: [],
     };
   },
@@ -91,6 +71,26 @@ export const rentalsMock: RentalsContract = {
     const startDate = new Date(payload.startDate);
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + payload.tierDays - 1);
+
+    const rentals = db.get<RentalBooking[]>('rentals') ?? [];
+    // Check for date conflicts
+    const blockedSet = new Set<string>();
+    rentals
+      .filter((r) => r.listingId === payload.listingId && r.status !== 'closed')
+      .forEach((r) => {
+        const s = new Date(r.startDate);
+        const e = new Date(r.endDate);
+        for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+          blockedSet.add(d.toISOString().slice(0, 10));
+        }
+      });
+
+    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+      if (blockedSet.has(d.toISOString().slice(0, 10))) {
+        throw new AppError('conflict', 'The selected dates conflict with an existing booking.');
+      }
+    }
+
     const courier = payload.delivery === 'courier' ? COURIER_CHARGE_FLAT : COURIER_CHARGE_MEETUP;
     const booking: RentalBooking = {
       id: generateId(),
@@ -104,11 +104,10 @@ export const rentalsMock: RentalsContract = {
       rent: tier.price,
       deposit: listing.rental.securityDeposit,
       courier,
-      status: 'requested',
+      status: 'confirmed',
       qc: [],
       dues: [],
     };
-    const rentals = db.get<RentalBooking[]>('rentals') ?? [];
     db.set('rentals', [...rentals, booking]);
     return booking;
   },
@@ -137,16 +136,33 @@ export const rentalsMock: RentalsContract = {
     const idx = rentals.findIndex((r) => r.id === id);
     if (idx === -1) throw new AppError('not-found', `Rental ${id} not found.`);
     const rental = rentals[idx]!;
+    const stageRoleMap: Record<QcCheck['stage'], 'seller' | 'renter'> = {
+      'pre-delivery': 'seller',
+      'post-delivery': 'renter',
+      'pre-pickup': 'renter',
+      'post-pickup': 'seller',
+    };
+    const nextStatusMap: Record<QcCheck['stage'], RentalBooking['status']> = {
+      'pre-delivery': 'in-transit',
+      'post-delivery': 'active',
+      'pre-pickup': 'picked-up',
+      'post-pickup': 'closed',
+    };
+
     const qcCheck: QcCheck = {
       stage,
-      doneBy: 'seller',
-      photos: data.photos,
+      doneBy: stageRoleMap[stage],
+      photos: data.photos.length > 0 ? data.photos : ['/mock/qc-verified.jpg'],
       checklist: data.checklist,
-      ai: { status: 'pass', score: 90, issues: [], checkedAt: new Date().toISOString() },
+      ai: { status: 'pass', score: 95, issues: [], checkedAt: new Date().toISOString() },
       notes: data.notes,
       at: new Date().toISOString(),
     };
-    const updated = { ...rental, qc: [...rental.qc, qcCheck] };
+    const updated: RentalBooking = {
+      ...rental,
+      status: nextStatusMap[stage],
+      qc: [...rental.qc, qcCheck],
+    };
     rentals[idx] = updated;
     db.set('rentals', rentals);
     return updated;

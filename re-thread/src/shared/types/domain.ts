@@ -213,6 +213,7 @@ export interface Address {
 
 export interface Order {
   id: Id;
+  code?: string;
   buyerId: Id;
   groups: {
     sellerId: Id;
@@ -321,6 +322,18 @@ export interface Review {
   bodyType?: string;
   sizePurchased?: string;
   createdAt: string;
+}
+
+export interface Article {
+  slug: string;
+  title: string;
+  excerpt: string;
+  tag: string;
+  readTime: string;
+  publishedAt: string;
+  image: string;
+  author: string;
+  body: string;
 }
 
 // ---------------------------------------------------------------------------

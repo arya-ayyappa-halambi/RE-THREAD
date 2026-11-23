@@ -2,15 +2,16 @@ import type { AiCheckContract } from '../contracts/aiCheck.contract';
 import type { AiCheckResult } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { useDemoStore } from '@/stores/demo.store';
+import { checkImagesWithGroq, isTestEnv } from '../ai/groqAiCheck';
+import { log } from '@/shared/lib/logger';
 
 export const aiCheckMock: AiCheckContract = {
   async checkImages(files: File[]): Promise<AiCheckResult> {
-    await simulateLatency();
-
-    // Check demo override
+    // 1. Check demo override first
     const { forceAiResult } = useDemoStore.getState();
 
     if (forceAiResult === 'fail') {
+      await simulateLatency();
       return {
         status: 'flagged',
         score: 48,
@@ -26,6 +27,7 @@ export const aiCheckMock: AiCheckContract = {
     }
 
     if (forceAiResult === 'pass') {
+      await simulateLatency();
       return {
         status: 'pass',
         score: 96,
@@ -34,7 +36,21 @@ export const aiCheckMock: AiCheckContract = {
       };
     }
 
-    // Deterministic check based on filename
+    // 2. Real Groq AI quality check when API key is present and not running in Vitest
+    const apiKey = import.meta.env['VITE_GROQ_API_KEY'];
+    if (apiKey && !isTestEnv() && files.length > 0) {
+      try {
+        log.info('aiCheck', `Auditing ${files.length} image(s) using Groq Vision API`);
+        const result = await checkImagesWithGroq(files);
+        log.info('aiCheck', `Groq audit completed with status=${result.status}, score=${result.score}`);
+        return result;
+      } catch (err) {
+        log.warn('aiCheck', 'Groq Vision API failed; falling back to deterministic mock audit', err);
+      }
+    }
+
+    // 3. Fallback: deterministic check based on filename & count
+    await simulateLatency();
     const issues: AiCheckResult['issues'] = [];
 
     files.forEach((file, idx) => {

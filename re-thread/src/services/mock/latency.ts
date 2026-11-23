@@ -12,18 +12,18 @@ export async function simulateLatency(): Promise<void> {
     throw new AppError('forced-error', 'Simulated service failure from Demo Panel');
   }
 
-  let ms = 250;
+  let ms = (typeof process !== 'undefined' && (process.env.NODE_ENV === 'test' || process.env.VITEST)) ? 0 : 250;
   try {
     const setting = localStorage.getItem('rt:demo-latency');
     if (setting === '0') {
       ms = 0;
     } else if (setting === 'slow') {
       ms = 2000;
-    } else {
+    } else if (ms > 0) {
       ms = 250 + Math.floor(Math.random() * 450);
     }
   } catch {
-    ms = 250;
+    // Keep default ms
   }
 
   if (ms > 0) {

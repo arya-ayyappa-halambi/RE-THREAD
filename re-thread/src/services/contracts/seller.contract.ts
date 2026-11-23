@@ -36,7 +36,7 @@ export interface SellerContract {
   decideReturn(orderId: string, decision: ReturnDecision): Promise<void>;
   earnings(): Promise<EarningsSummary>;
   getProfile(id: string): Promise<SellerProfile>;
-  updateStore(data: Partial<SellerProfile['store']>): Promise<SellerProfile>;
+  updateStore(data: Partial<NonNullable<SellerProfile['store']>>): Promise<SellerProfile>;
   applyForVerification(): Promise<void>;
   topSellers(): Promise<SellerProfile[]>;
 }

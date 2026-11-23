@@ -49,9 +49,18 @@ export const ordersMock: OrdersContract = {
     const courierTotal = payload.delivery.reduce((sum, d) => {
       return sum + calcCourier(items, d.mode);
     }, 0);
+    let discount = 0;
+    if (payload.couponCode) {
+      const offers = db.get<{ code?: string; value: number; validTill: string }[]>('offers') ?? [];
+      const offer = offers.find((o) => o.code === payload.couponCode);
+      if (offer && new Date(offer.validTill) >= new Date()) {
+        discount = offer.value;
+      }
+    }
     const now = new Date().toISOString();
     const order: Order = {
       id: generateId(),
+      code: generateCode(),
       buyerId: session,
       groups: payload.delivery.map((d) => ({
         sellerId: d.sellerId,
@@ -63,8 +72,8 @@ export const ordersMock: OrdersContract = {
       pricing: {
         items,
         courier: courierTotal,
-        discount: 0,
-        total: items + courierTotal,
+        discount,
+        total: Math.max(0, items + courierTotal - discount),
       },
       payment: payload.payment,
       status: 'placed',
@@ -72,7 +81,7 @@ export const ordersMock: OrdersContract = {
       createdAt: now,
     };
     const orders = db.get<Order[]>('orders') ?? [];
-    db.set('orders', [...orders, { ...order, code: generateCode() }]);
+    db.set('orders', [...orders, order]);
     // Mark listings as sold
     const updatedListings = listings.map((l) =>
       payload.cart.find((c) => c.listingId === l.id) ? { ...l, status: 'sold' as const } : l,

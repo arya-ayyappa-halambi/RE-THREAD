@@ -2,7 +2,7 @@ import { log } from '@/shared/lib/logger';
 import { seedAll } from './seed';
 
 const NS = 'db';
-const SEEDED_KEY = 'rt:seeded';
+const SEEDED_KEY = 'rt:seeded_v3';
 
 /**
  * LocalStorage-backed in-memory database for mock services.
@@ -63,9 +63,8 @@ export const db = {
 
 export function initDb(): void {
   if (!db.isSeeded()) {
-    log.info(NS, 'First run – seeding database');
-    seedAll();
-    db.markSeeded();
+    log.info(NS, 'New seed version detected – re-seeding database');
+    db.reset();
   } else {
     log.debug(NS, 'Database already seeded');
   }

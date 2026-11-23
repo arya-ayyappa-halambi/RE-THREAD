@@ -1,7 +1,7 @@
 import type { Listing } from '@/shared/types';
-import { getImageUrl } from '@/shared/lib/image';
+import { getClothingImageUrl } from '@/shared/lib/clothingImages';
 
-// Sale listings 1-25
+// Sale listings 1-8 curated entries
 export const SALE_LISTINGS_PART_1: Listing[] = [
   {
     id: 'listing-s-1',
@@ -20,7 +20,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'like-new',
     fabric: '100% Linen',
     color: 'Oatmeal Beige',
-    images: [getImageUrl('blazer-1', 600, 800), getImageUrl('blazer-2', 600, 800), getImageUrl('blazer-3', 600, 800)],
+    images: [getClothingImageUrl('jacket', 0), getClothingImageUrl('jacket', 1), getClothingImageUrl('jacket', 2)],
     price: 1899,
     mrp: 4990,
     returnPolicy: { enabled: true, windowDays: 3 },
@@ -45,7 +45,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'like-new',
     fabric: 'Recycled Polyester',
     color: 'Forest Green',
-    images: [getImageUrl('skirt-1', 600, 800), getImageUrl('skirt-2', 600, 800)],
+    images: [getClothingImageUrl('skirt', 0), getClothingImageUrl('skirt', 1)],
     price: 899,
     mrp: 2299,
     returnPolicy: { enabled: true, windowDays: 7 },
@@ -71,7 +71,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'good',
     fabric: 'Cotton Elastane',
     color: 'Dark Indigo',
-    images: [getImageUrl('jeans-1', 600, 800), getImageUrl('jeans-2', 600, 800)],
+    images: [getClothingImageUrl('jeans', 0), getClothingImageUrl('jeans', 1)],
     price: 1499,
     mrp: 4199,
     returnPolicy: { enabled: false, windowDays: 0 },
@@ -96,7 +96,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'like-new',
     fabric: '100% Supima Cotton',
     color: 'Charcoal Grey',
-    images: [getImageUrl('tee-1', 600, 800)],
+    images: [getClothingImageUrl('tshirt', 0), getClothingImageUrl('tshirt', 1)],
     price: 499,
     mrp: 1490,
     returnPolicy: { enabled: false, windowDays: 0 },
@@ -121,7 +121,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'like-new',
     fabric: 'Chanderi Silk Cotton',
     color: 'Indigo Blue',
-    images: [getImageUrl('kurta-1', 600, 800), getImageUrl('kurta-2', 600, 800)],
+    images: [getClothingImageUrl('kurta', 0), getClothingImageUrl('kurta', 1)],
     price: 1299,
     mrp: 3290,
     returnPolicy: { enabled: true, windowDays: 3 },
@@ -146,7 +146,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'good',
     fabric: '100% Cotton',
     color: 'Sky Blue',
-    images: [getImageUrl('shirt-1', 600, 800)],
+    images: [getClothingImageUrl('shirt', 0), getClothingImageUrl('shirt', 1)],
     price: 799,
     mrp: 2499,
     returnPolicy: { enabled: true, windowDays: 3 },
@@ -171,7 +171,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'good',
     fabric: 'Polyester Spandex',
     color: 'Black',
-    images: [getImageUrl('joggers-1', 600, 800)],
+    images: [getClothingImageUrl('activewear', 0), getClothingImageUrl('activewear', 1)],
     price: 1199,
     mrp: 3695,
     returnPolicy: { enabled: false, windowDays: 0 },
@@ -196,7 +196,7 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     condition: 'like-new',
     fabric: 'Georgette Silk',
     color: 'Dusty Rose',
-    images: [getImageUrl('dress-1', 600, 800), getImageUrl('dress-2', 600, 800)],
+    images: [getClothingImageUrl('dress', 0), getClothingImageUrl('dress', 1)],
     price: 2199,
     mrp: 5999,
     returnPolicy: { enabled: false, windowDays: 0 },
@@ -206,4 +206,3 @@ export const SALE_LISTINGS_PART_1: Listing[] = [
     status: 'live',
   },
 ];
-

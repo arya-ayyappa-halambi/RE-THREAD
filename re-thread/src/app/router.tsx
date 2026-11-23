@@ -4,26 +4,49 @@ import { ROUTES } from '@/config/routes';
 import { PublicLayout } from './layouts/PublicLayout';
 import { SellerLayout } from './layouts/SellerLayout';
 import { AdminLayout } from './layouts/AdminLayout';
-import { PlaceholderPage } from './PlaceholderPage';
 import { PageSkeleton } from './PageSkeleton';
 
-const LandingPage = React.lazy(
-  () => import('@/features/catalog/pages/LandingPage')
-);
-const AuthPage = React.lazy(
-  () => import('@/features/auth/pages/AuthPage')
-);
-const KitchenSinkPage = React.lazy(
-  () => import('@/features/catalog/pages/KitchenSinkPage')
-);
-const HomePage = React.lazy(
-  () => import('@/features/catalog/pages/HomePage')
-);
-const BrowsePage = React.lazy(
-  () => import('@/features/catalog/pages/BrowsePage')
-);
-const SearchPage = React.lazy(
-  () => import('@/features/catalog/pages/SearchPage')
+const LandingPage = React.lazy(() => import('@/features/catalog/pages/LandingPage'));
+const AuthPage = React.lazy(() => import('@/features/auth/pages/AuthPage'));
+const KitchenSinkPage = React.lazy(() => import('@/features/catalog/pages/KitchenSinkPage'));
+const HomePage = React.lazy(() => import('@/features/catalog/pages/HomePage'));
+const BrowsePage = React.lazy(() => import('@/features/catalog/pages/BrowsePage'));
+const SearchPage = React.lazy(() => import('@/features/catalog/pages/SearchPage'));
+const ProductPage = React.lazy(() => import('@/features/product/pages/ProductPage'));
+const WishlistPage = React.lazy(() => import('@/features/wishlist/pages/WishlistPage'));
+const CartPage = React.lazy(() => import('@/features/cart/pages/CartPage'));
+const OffersPage = React.lazy(() => import('@/features/offers/pages/OffersPage'));
+const CheckoutPage = React.lazy(() => import('@/features/checkout/pages/CheckoutPage'));
+const OrdersPage = React.lazy(() => import('@/features/orders/pages/OrdersPage'));
+const OrderDetailPage = React.lazy(() => import('@/features/orders/pages/OrderDetailPage'));
+const RentPage = React.lazy(() => import('@/features/rentals/pages/RentPage'));
+const RentDetailPage = React.lazy(() => import('@/features/rentals/pages/RentDetailPage'));
+const MyRentalsPage = React.lazy(() => import('@/features/rentals/pages/MyRentalsPage'));
+const RentalDetailPage = React.lazy(() => import('@/features/rentals/pages/RentalDetailPage'));
+const SellPage = React.lazy(() => import('@/features/selling/pages/SellPage'));
+const ListingWizardPage = React.lazy(() => import('@/features/selling/pages/ListingWizardPage'));
+const SellerOverviewPage = React.lazy(() => import('@/features/seller/pages/SellerOverviewPage'));
+const SellerListingsPage = React.lazy(() => import('@/features/seller/pages/SellerListingsPage'));
+const SellerOrdersPage = React.lazy(() => import('@/features/seller/pages/SellerOrdersPage'));
+const SellerRentalsPage = React.lazy(() => import('@/features/seller/pages/SellerRentalsPage'));
+const SellerReturnsPage = React.lazy(() => import('@/features/seller/pages/SellerReturnsPage'));
+const SellerEarningsPage = React.lazy(() => import('@/features/seller/pages/SellerEarningsPage'));
+const SellerStorePage = React.lazy(() => import('@/features/seller/pages/SellerStorePage'));
+const SupportTicketsPage = React.lazy(() => import('@/features/support/pages/SupportTicketsPage'));
+const NewTicketPage = React.lazy(() => import('@/features/support/pages/NewTicketPage'));
+const TicketDetailPage = React.lazy(() => import('@/features/support/pages/TicketDetailPage'));
+const ProfilePage = React.lazy(() => import('@/features/profile/pages/ProfilePage'));
+const PublicSellerPage = React.lazy(() => import('@/features/seller/pages/PublicSellerPage'));
+const AdminDashboardPage = React.lazy(() => import('@/features/admin/pages/AdminDashboardPage'));
+const AdminVerificationPage = React.lazy(() => import('@/features/admin/pages/AdminVerificationPage'));
+const AdminListingsPage = React.lazy(() => import('@/features/admin/pages/AdminListingsPage'));
+const AdminComplaintsPage = React.lazy(() => import('@/features/admin/pages/AdminComplaintsPage'));
+const StoriesPage = React.lazy(() => import('@/features/stories/pages/StoriesPage'));
+const StoryDetailPage = React.lazy(() => import('@/features/stories/pages/StoryDetailPage'));
+const NotFoundPage = React.lazy(() => import('@/features/common/pages/NotFoundPage'));
+
+const wrap = (Component: React.ComponentType) => (
+  <Suspense fallback={<PageSkeleton />}><Component /></Suspense>
 );
 
 export const router = createBrowserRouter([
@@ -31,109 +54,60 @@ export const router = createBrowserRouter([
     path: ROUTES.HOME,
     element: <PublicLayout />,
     children: [
-      {
-        index: true,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <LandingPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: ROUTES.AUTH,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <AuthPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: ROUTES.USER_HOME,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <HomePage />
-          </Suspense>
-        ),
-      },
-      {
-        path: ROUTES.BROWSE,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <BrowsePage />
-          </Suspense>
-        ),
-      },
-      {
-        path: ROUTES.BROWSE_CATEGORY,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <BrowsePage />
-          </Suspense>
-        ),
-      },
-      {
-        path: ROUTES.SEARCH,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <SearchPage />
-          </Suspense>
-        ),
-      },
-      { path: ROUTES.PRODUCT, element: <PlaceholderPage name="Product Detail" /> },
-      { path: ROUTES.RENT, element: <PlaceholderPage name="Rent Feed" /> },
-      { path: ROUTES.RENT_DETAIL, element: <PlaceholderPage name="Rental Detail" /> },
-      { path: ROUTES.WISHLIST, element: <PlaceholderPage name="Wishlist" /> },
-      { path: ROUTES.CART, element: <PlaceholderPage name="Cart Page" /> },
-      { path: ROUTES.CHECKOUT, element: <PlaceholderPage name="Checkout" /> },
-      { path: ROUTES.ORDERS, element: <PlaceholderPage name="My Orders" /> },
-      { path: ROUTES.ORDER_DETAIL, element: <PlaceholderPage name="Order Tracking" /> },
-      { path: ROUTES.RENTALS, element: <PlaceholderPage name="My Rentals" /> },
-      { path: ROUTES.RENTAL_DETAIL, element: <PlaceholderPage name="Rental QC Timeline & Dues" /> },
-      { path: ROUTES.OFFERS, element: <PlaceholderPage name="Offers & Combos" /> },
-      { path: ROUTES.SELL, element: <PlaceholderPage name="Sell Landing" /> },
-      { path: ROUTES.SELL_NEW, element: <PlaceholderPage name="Listing Wizard" /> },
-      { path: ROUTES.SELLER_PROFILE, element: <PlaceholderPage name="Public Seller Store" /> },
-      { path: ROUTES.SUPPORT, element: <PlaceholderPage name="Support & Grievances" /> },
-      { path: ROUTES.SUPPORT_NEW, element: <PlaceholderPage name="Create Support Ticket" /> },
-      { path: ROUTES.SUPPORT_DETAIL, element: <PlaceholderPage name="Ticket Detail" /> },
-      { path: ROUTES.PROFILE, element: <PlaceholderPage name="Customer Profile" /> },
-      { path: ROUTES.STORIES, element: <PlaceholderPage name="Stories & Editorial" /> },
-      { path: ROUTES.STORY_DETAIL, element: <PlaceholderPage name="Story Article" /> },
-      {
-        path: ROUTES.KITCHEN_SINK,
-        element: (
-          <Suspense fallback={<PageSkeleton />}>
-            <KitchenSinkPage />
-          </Suspense>
-        ),
-      },
+      { index: true, element: wrap(LandingPage) },
+      { path: ROUTES.AUTH, element: wrap(AuthPage) },
+      { path: ROUTES.USER_HOME, element: wrap(HomePage) },
+      { path: ROUTES.BROWSE, element: wrap(BrowsePage) },
+      { path: ROUTES.BROWSE_CATEGORY, element: wrap(BrowsePage) },
+      { path: ROUTES.SEARCH, element: wrap(SearchPage) },
+      { path: ROUTES.PRODUCT, element: wrap(ProductPage) },
+      { path: ROUTES.RENT, element: wrap(RentPage) },
+      { path: ROUTES.RENT_DETAIL, element: wrap(RentDetailPage) },
+      { path: ROUTES.WISHLIST, element: wrap(WishlistPage) },
+      { path: ROUTES.CART, element: wrap(CartPage) },
+      { path: ROUTES.CHECKOUT, element: wrap(CheckoutPage) },
+      { path: ROUTES.ORDERS, element: wrap(OrdersPage) },
+      { path: ROUTES.ORDER_DETAIL, element: wrap(OrderDetailPage) },
+      { path: ROUTES.RENTALS, element: wrap(MyRentalsPage) },
+      { path: ROUTES.RENTAL_DETAIL, element: wrap(RentalDetailPage) },
+      { path: ROUTES.OFFERS, element: wrap(OffersPage) },
+      { path: ROUTES.SELL, element: wrap(SellPage) },
+      { path: ROUTES.SELL_NEW, element: wrap(ListingWizardPage) },
+      { path: ROUTES.SELLER_PROFILE, element: wrap(PublicSellerPage) },
+      { path: ROUTES.SUPPORT, element: wrap(SupportTicketsPage) },
+      { path: ROUTES.SUPPORT_NEW, element: wrap(NewTicketPage) },
+      { path: ROUTES.SUPPORT_DETAIL, element: wrap(TicketDetailPage) },
+      { path: ROUTES.PROFILE, element: wrap(ProfilePage) },
+      { path: ROUTES.STORIES, element: wrap(StoriesPage) },
+      { path: ROUTES.STORY_DETAIL, element: wrap(StoryDetailPage) },
+      { path: ROUTES.KITCHEN_SINK, element: wrap(KitchenSinkPage) },
     ],
   },
   {
     path: ROUTES.SELLER_DASHBOARD,
     element: <SellerLayout />,
     children: [
-      { index: true, element: <PlaceholderPage name="Seller Overview (or Locked)" /> },
-      { path: ROUTES.SELLER_LISTINGS, element: <PlaceholderPage name="Seller Listings" /> },
-      { path: ROUTES.SELLER_ORDERS, element: <PlaceholderPage name="Seller Orders" /> },
-      { path: ROUTES.SELLER_RENTALS, element: <PlaceholderPage name="Seller Rentals" /> },
-      { path: ROUTES.SELLER_RETURNS, element: <PlaceholderPage name="Seller Returns Queue" /> },
-      { path: ROUTES.SELLER_EARNINGS, element: <PlaceholderPage name="Seller Earnings" /> },
-      { path: ROUTES.SELLER_STORE, element: <PlaceholderPage name="Store Settings & Verification" /> },
+      { index: true, element: wrap(SellerOverviewPage) },
+      { path: ROUTES.SELLER_LISTINGS, element: wrap(SellerListingsPage) },
+      { path: ROUTES.SELLER_ORDERS, element: wrap(SellerOrdersPage) },
+      { path: ROUTES.SELLER_RENTALS, element: wrap(SellerRentalsPage) },
+      { path: ROUTES.SELLER_RETURNS, element: wrap(SellerReturnsPage) },
+      { path: ROUTES.SELLER_EARNINGS, element: wrap(SellerEarningsPage) },
+      { path: ROUTES.SELLER_STORE, element: wrap(SellerStorePage) },
     ],
   },
   {
     path: ROUTES.ADMIN,
     element: <AdminLayout />,
     children: [
-      { index: true, element: <PlaceholderPage name="Admin Dashboard Lite" /> },
-      { path: ROUTES.ADMIN_VERIFICATION, element: <PlaceholderPage name="Admin Verification Queue" /> },
-      { path: ROUTES.ADMIN_LISTINGS, element: <PlaceholderPage name="Admin Flagged Listings" /> },
-      { path: ROUTES.ADMIN_COMPLAINTS, element: <PlaceholderPage name="Admin Escalated Complaints" /> },
+      { index: true, element: wrap(AdminDashboardPage) },
+      { path: ROUTES.ADMIN_VERIFICATION, element: wrap(AdminVerificationPage) },
+      { path: ROUTES.ADMIN_LISTINGS, element: wrap(AdminListingsPage) },
+      { path: ROUTES.ADMIN_COMPLAINTS, element: wrap(AdminComplaintsPage) },
     ],
   },
   {
     path: '*',
-    element: <PlaceholderPage name="404 - Page Not Found" />,
+    element: wrap(NotFoundPage),
   },
 ]);

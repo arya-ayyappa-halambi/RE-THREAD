@@ -2,6 +2,7 @@ import type { User } from '@/shared/types';
 import { useAuthStore } from '@/stores/auth.store';
 import { useDemoStore, type PersonaId } from '@/stores/demo.store';
 import { log } from '@/shared/lib/logger';
+import { db } from '@/services';
 
 export interface PersonaDefinition {
   id: PersonaId;
@@ -126,5 +127,10 @@ export function switchPersona(personaId: PersonaId) {
   log.info('demo', 'Switching persona', { personaId, user: persona.user });
   useDemoStore.getState().setPersona(personaId);
   useAuthStore.getState().setUser(persona.user);
+  if (persona.user) {
+    db.set('session', persona.user.id);
+  } else {
+    db.remove('session');
+  }
 }
 

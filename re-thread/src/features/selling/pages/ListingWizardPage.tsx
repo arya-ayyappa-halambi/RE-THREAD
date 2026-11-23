@@ -1,0 +1,195 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { selling as sellingService } from '@/services';
+import type { ListingDraftData } from '@/services/contracts/selling.contract';
+import type { AiCheckResult } from '@/shared/types';
+import { Button, Badge } from '@/shared/ui';
+import { useUIStore } from '@/stores/ui.store';
+import { useAuthStore } from '@/stores/auth.store';
+import { ROUTES } from '@/config/routes';
+import { AiPhotoUploader } from '../components/AiPhotoUploader';
+import { ListingDetailsStep } from '../components/ListingDetailsStep';
+import { ListingPricingStep } from '../components/ListingPricingStep';
+import { ArrowLeft, ArrowRight, Check, AlertTriangle, Layers } from 'lucide-react';
+
+const STEPS = ['Mode', 'Photos & AI', 'Garment Details', 'Pricing & Returns', 'Review & Publish'];
+const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft';
+
+const DEFAULT_DRAFT: ListingDraftData = {
+  kind: 'sale',
+  title: 'FabIndia Handloom Silk Kurta',
+  description: 'Gently worn indigo silk kurta with wooden buttons and side pockets.',
+  category: 'women', type: 'kurta', brand: 'FabIndia', size: 'M',
+  condition: 'like-new', color: 'Indigo Blue', fabric: 'Tussar Silk',
+  price: 1199, mrp: 2999,
+  images: ['/mock/kurta.jpg', '/mock/kurta-back.jpg', '/mock/kurta-tag.jpg'],
+  returnPolicyEnabled: true, returnWindowDays: 3,
+};
+
+export const ListingWizardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { addToast } = useUIStore();
+  const { user } = useAuthStore();
+  const [step, setStep] = useState(0);
+  const [publishing, setPublishing] = useState(false);
+  const [aiResult, setAiResult] = useState<AiCheckResult | null>(null);
+
+  const [formData, setFormData] = useState<ListingDraftData>(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch { /* fallback */ }
+    return DEFAULT_DRAFT;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(formData));
+    } catch { /* ignore */ }
+  }, [formData]);
+
+  const updateFields = (fields: Partial<ListingDraftData>) => {
+    setFormData((prev) => ({ ...prev, ...fields }));
+  };
+
+  const handleNext = () => {
+    if (step === 1) {
+      if ((formData.images?.length ?? 0) < 3) {
+        addToast({ type: 'error', message: 'Please upload at least 3 photos to proceed.' });
+        return;
+      }
+      if (aiResult?.status === 'flagged') {
+        addToast({ type: 'error', message: 'Cannot proceed: Fix flagged photo quality issues before continuing.' });
+        return;
+      }
+    }
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  };
+
+  const handlePublish = async () => {
+    if (!user) {
+      addToast({ type: 'error', message: 'You must be signed in to publish.' });
+      return;
+    }
+    if (aiResult?.status === 'flagged') {
+      addToast({ type: 'error', message: 'Publish blocked: AI quality audit flagged issues with uploaded photos.' });
+      return;
+    }
+    setPublishing(true);
+    try {
+      await sellingService.createListing(formData);
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      addToast({ type: 'success', message: 'Listing published! Your Seller Dashboard is now unlocked.' });
+      navigate(ROUTES.SELLER_DASHBOARD);
+    } catch (e: unknown) {
+      addToast({ type: 'error', message: e instanceof Error ? e.message : 'Could not publish listing.' });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  return (
+    <div data-testid="listing-wizard-page" className="max-w-[800px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <div>
+        <span className="text-[11px] font-mono uppercase tracking-widest text-muted">
+          Step {step + 1} of {STEPS.length}: {STEPS[step]}
+        </span>
+        <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">List a Garment</h1>
+      </div>
+
+      {/* Stepper Progress */}
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2">
+        {STEPS.map((name, i) => (
+          <div key={name} className="flex items-center gap-1.5 text-xs">
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-[11px] ${
+              i === step ? 'bg-ink text-paper font-medium' : i < step ? 'bg-ok text-paper' : 'border border-line text-muted'
+            }`}>
+              {i < step ? <Check className="w-3.5 h-3.5" /> : i + 1}
+            </div>
+            <span className={`hidden sm:inline text-xs ${i === step ? 'text-ink font-medium' : 'text-muted'}`}>{name}</span>
+            {i < STEPS.length - 1 && <div className="w-4 h-px bg-line" />}
+          </div>
+        ))}
+      </div>
+
+      {/* Step Contents */}
+      <div className="border border-line bg-paper p-6 space-y-6">
+        {step === 0 && (
+          <div className="space-y-4">
+            <h3 className="text-xs uppercase tracking-wider font-medium text-ink">Choose Listing Type</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                data-testid="mode-sale-btn"
+                onClick={() => updateFields({ kind: 'sale' })}
+                className={`p-4 border text-left space-y-1 ${formData.kind === 'sale' ? 'border-ink bg-mist/40' : 'border-line'}`}
+              >
+                <p className="text-xs font-medium uppercase text-ink">Sell Garment</p>
+                <p className="text-[11px] text-muted">Final sale or returns accepted for 8-12% commission.</p>
+              </button>
+              <button
+                type="button"
+                data-testid="mode-rent-btn"
+                onClick={() => updateFields({ kind: 'rent' })}
+                className={`p-4 border text-left space-y-1 ${formData.kind === 'rent' ? 'border-ink bg-mist/40' : 'border-line'}`}
+              >
+                <p className="text-xs font-medium uppercase text-ink">Rent Garment</p>
+                <p className="text-[11px] text-muted">Occasion rental with refundable deposit & 4-stage QC.</p>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <AiPhotoUploader
+            images={formData.images ?? []}
+            onChange={(imgs) => updateFields({ images: imgs })}
+            aiResult={aiResult}
+            onAiResultChange={setAiResult}
+          />
+        )}
+        {step === 2 && <ListingDetailsStep data={formData} onChange={updateFields} />}
+        {step === 3 && <ListingPricingStep data={formData} onChange={updateFields} />}
+        {step === 4 && (
+          <div className="space-y-4 text-xs">
+            <h3 className="text-xs uppercase tracking-wider font-medium text-ink">Review & Confirmation</h3>
+            <div className="p-4 bg-mist border border-line space-y-2">
+              <div className="flex justify-between font-medium"><span>{formData.title}</span><span className="font-mono">₹{formData.price}</span></div>
+              <p className="text-muted">Brand: {formData.brand} · Size: {formData.size} · Mode: {formData.kind?.toUpperCase()}</p>
+              {aiResult?.status === 'flagged' ? (
+                <div className="p-2 bg-red-100 text-danger flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Photos flagged by AI check.</div>
+              ) : (
+                <div className="flex items-center gap-1 text-ok"><Badge variant="ok" size="sm">AI Verification Passed</Badge></div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Wizard Controls */}
+        <div className="pt-4 border-t border-line flex items-center justify-between">
+          <Button variant="outline" size="sm" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back
+          </Button>
+          {step < STEPS.length - 1 ? (
+            <Button variant="primary" size="sm" onClick={handleNext} data-testid="wizard-next-btn">
+              <span>Continue</span> <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={publishing}
+              disabled={aiResult?.status === 'flagged'}
+              onClick={handlePublish}
+              data-testid="wizard-publish-btn"
+            >
+              <Layers className="w-3.5 h-3.5 mr-1.5" /> Publish Listing
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ListingWizardPage;

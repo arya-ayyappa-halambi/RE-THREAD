@@ -1,21 +1,142 @@
 import { AppError } from '@/shared/types';
 import type { SellingContract, ListingDraftData } from '../contracts/selling.contract';
-import type { Listing, Bundle } from '@/shared/types';
+import type { Listing, Bundle, SellerProfile } from '@/shared/types';
+import { simulateLatency } from './latency';
+import { db } from './db';
+import { generateId, generateCode } from '@/shared/lib/id';
+
+const DRAFT_KEY = 'seller_draft';
 
 export const sellingMock: SellingContract = {
-  async saveDraft(_data: ListingDraftData): Promise<Listing> {
-    throw new AppError('not-implemented', 'saveDraft not implemented');
+  async saveDraft(data: ListingDraftData): Promise<Listing> {
+    await simulateLatency();
+    db.set(DRAFT_KEY, data);
+    return { id: 'draft', code: 'DRAFT', ...data } as unknown as Listing;
   },
-  async createListing(_data: ListingDraftData): Promise<Listing> {
-    throw new AppError('not-implemented', 'createListing not implemented');
+
+  async createListing(data: ListingDraftData): Promise<Listing> {
+    await simulateLatency();
+    const session = db.get<string>('session');
+    if (!session) throw new AppError('not-authenticated', 'Must be signed in to create a listing.');
+
+    const sellers = db.get<SellerProfile[]>('sellers') ?? [];
+    let seller = sellers.find((s) => s.userId === session || s.id === session);
+
+    if (!seller) {
+      seller = {
+        id: `seller-${session}`,
+        userId: session,
+        displayName: 'My Store',
+        type: 'individual',
+        locality: 'Indiranagar',
+        city: 'Bengaluru',
+        ratingAvg: 5.0,
+        ratingCount: 0,
+        salesCount: 0,
+        memberSince: new Date().getFullYear().toString(),
+        verification: { status: 'none' },
+        boosted: false,
+      };
+      db.set('sellers', [...sellers, seller]);
+    }
+
+    const mrp = data.mrp ?? 1999;
+    const price = data.price ?? 999;
+    const now = new Date().toISOString();
+
+    const newListing: Listing = {
+      id: generateId(),
+      code: generateCode(),
+      sellerId: seller.id,
+      kind: data.kind ?? 'sale',
+      title: data.title ?? 'Untitled Item',
+      description: data.description ?? 'Quality verified second-hand item.',
+      category: (data.category as Listing['category']) ?? 'women',
+      type: (data.type as Listing['type']) ?? 'kurta',
+      tags: data.tags ?? ['casual'],
+      brand: data.brand ?? 'Independent Brand',
+      size: data.size ?? 'M',
+      condition: (data.condition as Listing['condition']) ?? 'like-new',
+      fabric: data.fabric ?? 'Cotton',
+      color: data.color ?? 'Black',
+      mrp,
+      price,
+      status: 'live',
+      images: data.images && data.images.length > 0 ? data.images : ['/mock/kurta.jpg'],
+      locality: seller.locality,
+      occasions: (data.occasions as Listing['occasions']) ?? ['daily'],
+      popularity: 50,
+      measurements: data.measurements ? {
+        chest: data.measurements.chest ?? 38,
+        waist: data.measurements.waist ?? 32,
+        length: data.measurements.length ?? 40,
+        shoulder: data.measurements.shoulder ?? 16,
+        unit: 'in',
+      } : undefined,
+      returnPolicy: {
+        enabled: data.returnPolicyEnabled ?? false,
+        windowDays: data.returnWindowDays ?? 3,
+      },
+      rental: data.kind === 'rent' ? {
+        tiers: data.rentalTiers ?? [{ days: 3, price }, { days: 5, price: Math.round(price * 1.5) }],
+        securityDeposit: data.securityDeposit ?? Math.round(price * 2),
+        lateFeePerDay: data.lateFeePerDay ?? 300,
+        ironedConfirmed: true as const,
+        cleanedConfirmed: true as const,
+        deliveryModes: ['courier', 'meetup'],
+      } : undefined,
+      createdAt: now,
+    };
+
+    const listings = db.get<Listing[]>('listings') ?? [];
+    db.set('listings', [newListing, ...listings]);
+    db.remove(DRAFT_KEY);
+    return newListing;
   },
-  async updateListing(_id: string, _data: Partial<ListingDraftData>): Promise<Listing> {
-    throw new AppError('not-implemented', 'updateListing not implemented');
+
+  async updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing> {
+    await simulateLatency();
+    const listings = db.get<Listing[]>('listings') ?? [];
+    const idx = listings.findIndex((l) => l.id === id);
+    if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
+    const existing = listings[idx]!;
+    const updated: Listing = {
+      ...existing,
+      title: data.title ?? existing.title,
+      price: data.price ?? existing.price,
+      brand: data.brand ?? existing.brand,
+    };
+    listings[idx] = updated;
+    db.set('listings', listings);
+    return updated;
   },
-  async setStatus(_id: string, _status: Listing['status']): Promise<Listing> {
-    throw new AppError('not-implemented', 'setStatus not implemented');
+
+  async setStatus(id: string, status: Listing['status']): Promise<Listing> {
+    await simulateLatency();
+    const listings = db.get<Listing[]>('listings') ?? [];
+    const idx = listings.findIndex((l) => l.id === id);
+    if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
+    const existing = listings[idx]!;
+    const updated: Listing = { ...existing, status };
+    listings[idx] = updated;
+    db.set('listings', listings);
+    return updated;
   },
-  async createBundle(_listingIds: string[], _bundlePrice: number, _title: string): Promise<Bundle> {
-    throw new AppError('not-implemented', 'createBundle not implemented');
+
+  async createBundle(listingIds: string[], bundlePrice: number, title: string): Promise<Bundle> {
+    await simulateLatency();
+    const session = db.get<string>('session');
+    if (!session) throw new AppError('not-authenticated', 'Must be signed in.');
+    const bundle: Bundle = {
+      id: generateId(),
+      sellerId: session,
+      title,
+      listingIds,
+      bundlePrice,
+      savingsPct: 10,
+    };
+    const bundles = db.get<Bundle[]>('bundles') ?? [];
+    db.set('bundles', [...bundles, bundle]);
+    return bundle;
   },
 };

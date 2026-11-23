@@ -1,5 +1,5 @@
 import type { Listing, RentalTerms, ClothingType } from '@/shared/types';
-import { getImageUrl } from '@/shared/lib/image';
+import { getClothingImageUrl } from '@/shared/lib/clothingImages';
 
 interface RentTemplate {
   type: ClothingType;
@@ -68,8 +68,8 @@ function generateRentalListings(): Listing[] {
       condition: 'like-new',
       fabric: tpl.fabric,
       color: ['Midnight Black', 'Deep Navy', 'Crimson Red', 'Royal Emerald', 'Ivory Cream'][i % 5]!,
-      images: [getImageUrl(`rent-${i}-1`, 600, 800), getImageUrl(`rent-${i}-2`, 600, 800)],
-      price: baseRent, // Base tier price
+      images: [getClothingImageUrl(tpl.type, i), getClothingImageUrl(tpl.type, i + 1)],
+      price: baseRent,
       returnPolicy: { enabled: false, windowDays: 0 },
       locality,
       createdAt: new Date(Date.now() - (25 - i) * 86400000).toISOString(),
@@ -83,4 +83,3 @@ function generateRentalListings(): Listing[] {
 }
 
 export const ALL_RENT_LISTINGS: Listing[] = generateRentalListings();
-

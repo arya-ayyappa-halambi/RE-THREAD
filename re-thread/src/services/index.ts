@@ -9,3 +9,4 @@ export { sellerMock as seller } from './mock/seller.mock';
 export { supportMock as support } from './mock/support.mock';
 export { adminMock as admin } from './mock/admin.mock';
 export { db, initDb } from './mock/db';
+export { INITIAL_ARTICLES } from './mock/seed/articles.seed';
