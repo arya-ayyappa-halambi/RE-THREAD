@@ -60,6 +60,40 @@ export type ClothingType =
 // Core entity interfaces
 // ---------------------------------------------------------------------------
 
+export interface UserAddress {
+  line1: string;
+  locality: string;
+  city: 'Bengaluru';
+  pincode: string;
+  isDefault?: boolean;
+}
+
+export interface SizingPassport {
+  topSize: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'Free Size';
+  bottomSize: '28' | '30' | '32' | '34' | '36';
+  shoeSize?: string;
+  ethnicSize?: string;
+}
+
+export interface EcoImpact {
+  co2SavedKg: number;
+  waterSavedLiters: number;
+  garmentsRehomed: number;
+}
+
+export interface BankDetails {
+  accountName: string;
+  bankName: string;
+  accountNumberMasked: string;
+  ifsc: string;
+}
+
+export interface AdminStaffInfo {
+  employeeId: string;
+  clearanceLevel: string;
+  department: string;
+}
+
 export interface User {
   id: Id;
   name: string;
@@ -71,7 +105,13 @@ export interface User {
   status?: 'active' | 'suspended';
   twoFactorEnabled: boolean;
   sellerProfileId?: Id;
+  address?: UserAddress;
+  sizing?: SizingPassport;
+  ecoImpact?: EcoImpact;
+  bankDetails?: BankDetails;
+  adminStaffInfo?: AdminStaffInfo;
   interests: { occasions: Occasion[]; categories: Category[] };
+  memberSince?: string;
   createdAt: string;
 }
 

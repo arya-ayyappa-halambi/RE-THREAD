@@ -1,13 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { rentals as rentalsService, support as supportService } from '@/services';
-import type { RentalBooking, Ticket } from '@/shared/types';
+import { rentals as rentalsService, support as supportService, admin as adminService, db } from '@/services';
+import type { RentalBooking, Ticket, SellerProfile } from '@/shared/types';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUIStore } from '@/stores/ui.store';
 import { Button, Badge } from '@/shared/ui';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
-import { Clock, Heart, ShoppingBag, ArrowRight, CheckCircle2 } from 'lucide-react';
+import {
+  Clock,
+  Heart,
+  ShoppingBag,
+  ArrowRight,
+  CheckCircle2,
+  User as UserIcon,
+  Store,
+  Shield,
+  MapPin,
+  Mail,
+  Phone,
+  Calendar,
+} from 'lucide-react';
+import { BuyerAccountView } from '../components/BuyerAccountView';
+import { SellerAccountView } from '../components/SellerAccountView';
+import { AdminAccountView } from '../components/AdminAccountView';
 
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -16,22 +32,66 @@ export const ProfilePage: React.FC = () => {
   const [unpaidRentals, setUnpaidRentals] = useState<RentalBooking[]>([]);
   const [returnCount, setReturnCount] = useState(0);
   const [settlingId, setSettlingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'buyer' | 'seller' | 'admin'>('buyer');
+  const [sellerProfile, setSellerProfile] = useState<SellerProfile | null>(null);
+  const [adminStats, setAdminStats] = useState<{
+    totalUsers: number;
+    pendingVerifications: number;
+    flaggedListings: number;
+    openComplaints: number;
+  }>({
+    totalUsers: 5,
+    pendingVerifications: 1,
+    flaggedListings: 2,
+    openComplaints: 1,
+  });
+
+  // Sync default tab based on user role when user changes
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === 'admin') {
+      setActiveTab('admin');
+    } else if (user.sellerProfileId) {
+      setActiveTab('seller');
+    } else {
+      setActiveTab('buyer');
+    }
+
+    // Load seller profile from db if applicable
+    const sellers = db.get<SellerProfile[]>('sellers') ?? [];
+    const foundSeller = sellers.find(
+      (s) => s.id === user.sellerProfileId || s.userId === user.id
+    );
+    setSellerProfile(foundSeller ?? null);
+  }, [user]);
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([rentalsService.list(), supportService.listTickets()])
-      .then(([rentalsRes, ticketsRes]) => {
-        if (!active) return;
-        if (rentalsRes.status === 'fulfilled') {
-          const overdue = rentalsRes.value.filter((r) => r.status === 'overdue' || r.dues.some((d) => !d.paid));
-          setUnpaidRentals(overdue);
-        }
-        if (ticketsRes.status === 'fulfilled') {
-          const returns = ticketsRes.value.filter((t: Ticket) => t.returnRequest && t.returnRequest.status !== 'rejected');
-          setReturnCount(Math.max(returns.length, user?.id === 'user-aarav' ? 2 : 0));
-        }
-      });
-    return () => { active = false; };
+    Promise.allSettled([
+      rentalsService.list(),
+      supportService.listTickets(),
+      adminService.stats(),
+    ]).then(([rentalsRes, ticketsRes, adminStatsRes]) => {
+      if (!active) return;
+      if (rentalsRes.status === 'fulfilled') {
+        const overdue = rentalsRes.value.filter(
+          (r) => r.status === 'overdue' || r.dues.some((d) => !d.paid)
+        );
+        setUnpaidRentals(overdue);
+      }
+      if (ticketsRes.status === 'fulfilled') {
+        const returns = ticketsRes.value.filter(
+          (t: Ticket) => t.returnRequest && t.returnRequest.status !== 'rejected'
+        );
+        setReturnCount(Math.max(returns.length, user?.id === 'user-aarav' ? 2 : 0));
+      }
+      if (adminStatsRes.status === 'fulfilled') {
+        setAdminStats(adminStatsRes.value);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   const handlePayDues = async (rentalId: string) => {
@@ -51,25 +111,138 @@ export const ProfilePage: React.FC = () => {
     if (!user) return;
     const next = !user.twoFactorEnabled;
     setUser({ ...user, twoFactorEnabled: next });
-    addToast({ type: 'info', message: next ? 'Two-Factor Authentication enabled.' : 'Two-Factor Authentication disabled.' });
+    addToast({
+      type: 'info',
+      message: next ? 'Two-Factor Authentication enabled.' : 'Two-Factor Authentication disabled.',
+    });
   };
+
+  const roleLabel =
+    user?.role === 'admin'
+      ? 'Administrator'
+      : user?.sellerProfileId
+      ? 'Verified Merchant'
+      : 'Fashion Collector';
+
+  const roleBadgeVariant: 'ink' | 'ok' | 'mist' =
+    user?.role === 'admin'
+      ? 'ink'
+      : user?.sellerProfileId
+      ? 'ok'
+      : 'mist';
+
+  const rawDate = user?.memberSince ?? user?.createdAt;
+  const memberSince = rawDate
+    ? new Date(rawDate).toLocaleDateString('en-IN', {
+        month: 'short',
+        year: 'numeric',
+      })
+    : 'Oct 2024';
 
   return (
     <div data-testid="profile-page" className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Profile Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-line">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-mist border border-line flex items-center justify-center font-mono text-xl text-ink font-light">
-            {user?.name?.slice(0, 2).toUpperCase() ?? 'RT'}
+      <div className="border border-line bg-paper p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-line">
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 bg-mist border border-line flex items-center justify-center font-mono text-2xl text-ink font-light shrink-0">
+              {user?.name?.slice(0, 2).toUpperCase() ?? 'RT'}
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl font-light uppercase tracking-wide text-ink">
+                  {user?.name ?? 'Customer Profile'}
+                </h1>
+                <Badge variant={roleBadgeVariant} size="sm">
+                  {roleLabel}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted font-mono flex items-center gap-2 flex-wrap">
+                <span className="flex items-center gap-1">
+                  <Mail className="w-3 h-3 text-muted" /> {user?.email}
+                </span>
+                {user?.phone && (
+                  <span className="flex items-center gap-1">
+                    · <Phone className="w-3 h-3 text-muted" /> {user.phone}
+                  </span>
+                )}
+                <span className="flex items-center gap-1">
+                  · <MapPin className="w-3 h-3 text-muted" /> {user?.locality ?? 'Bengaluru'}
+                </span>
+              </p>
+              <p className="text-[11px] text-muted font-mono flex items-center gap-1 pt-0.5">
+                <Calendar className="w-3 h-3 text-muted" /> Member since {memberSince}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-light uppercase tracking-wide text-ink">{user?.name ?? 'Customer Profile'}</h1>
-            <p className="text-xs text-muted font-mono">{user?.email} · {user?.locality ?? 'Bengaluru'}</p>
+
+          <div className="flex items-center gap-2">
+            {user?.role === 'admin' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(ROUTES.ADMIN_DASHBOARD)}
+              >
+                Admin Console
+              </Button>
+            )}
+            <Button
+              variant={user?.sellerProfileId ? 'outline' : 'primary'}
+              size="sm"
+              onClick={() =>
+                navigate(user?.sellerProfileId ? ROUTES.SELLER_DASHBOARD : ROUTES.SELL)
+              }
+            >
+              {user?.sellerProfileId ? 'Seller Dashboard' : 'Become a Seller'}
+            </Button>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => navigate(user?.sellerProfileId ? ROUTES.SELLER_DASHBOARD : ROUTES.SELL)}>
-          {user?.sellerProfileId ? 'Seller Dashboard' : 'Become a Seller'}
-        </Button>
+
+        {/* Persona Navigation Tabs */}
+        <div className="flex items-center gap-2 border-b border-line/60 -mb-2 pb-2 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('buyer')}
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider border transition-colors flex items-center gap-1.5 ${
+              activeTab === 'buyer'
+                ? 'bg-ink text-paper border-ink'
+                : 'border-line text-muted hover:text-ink hover:border-ink/50'
+            }`}
+          >
+            <UserIcon className="w-3.5 h-3.5" />
+            <span>Buyer Passport</span>
+          </button>
+
+          {(user?.sellerProfileId || user?.role === 'admin') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('seller')}
+              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider border transition-colors flex items-center gap-1.5 ${
+                activeTab === 'seller'
+                  ? 'bg-ink text-paper border-ink'
+                  : 'border-line text-muted hover:text-ink hover:border-ink/50'
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Seller Boutique</span>
+            </button>
+          )}
+
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin')}
+              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider border transition-colors flex items-center gap-1.5 ${
+                activeTab === 'admin'
+                  ? 'bg-ink text-paper border-ink'
+                  : 'border-line text-muted hover:text-ink hover:border-ink/50'
+              }`}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>Governance & Ops</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Metrics Row */}
@@ -95,6 +268,19 @@ export const ProfilePage: React.FC = () => {
           <p className="text-xs text-ink mt-1 flex items-center gap-1 font-mono">Saved Items →</p>
         </Link>
       </div>
+
+      {/* Role-Specific View */}
+      {user && activeTab === 'buyer' && (
+        <BuyerAccountView user={user} returnCount={returnCount} />
+      )}
+
+      {user && activeTab === 'seller' && (
+        <SellerAccountView user={user} sellerProfile={sellerProfile} />
+      )}
+
+      {user && activeTab === 'admin' && (
+        <AdminAccountView user={user} stats={adminStats} />
+      )}
 
       {/* Unpaid Rentals Panel */}
       <div className="border border-line bg-paper p-6 space-y-4">
@@ -165,7 +351,11 @@ export const ProfilePage: React.FC = () => {
           </div>
           <div className="flex items-center justify-between text-muted text-[11px]">
             <span>Backup Codes: 8 remaining</span>
-            <button type="button" onClick={() => addToast({ type: 'info', message: 'Demo backup codes: 1029-3847, 5647-3829' })} className="underline text-ink">
+            <button
+              type="button"
+              onClick={() => addToast({ type: 'info', message: 'Demo backup codes: 1029-3847, 5647-3829' })}
+              className="underline text-ink"
+            >
               View Codes
             </button>
           </div>

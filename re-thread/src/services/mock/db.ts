@@ -2,7 +2,7 @@ import { log } from '@/shared/lib/logger';
 import { seedAll } from './seed';
 
 const NS = 'db';
-const SEEDED_KEY = 'rt:seeded_v4_fixed_clothing_images';
+const SEEDED_KEY = 'rt:seeded_v5_role_profiles';
 
 /**
  * LocalStorage-backed in-memory database for mock services.
