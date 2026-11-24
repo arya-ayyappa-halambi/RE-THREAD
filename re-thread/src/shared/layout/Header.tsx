@@ -1,18 +1,17 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
-import { Menu, Search, Heart, ShoppingBag, User as UserIcon } from 'lucide-react';
-import { useAuthStore } from '@/stores/auth.store';
+import { Menu, Search, Heart, ShoppingBag } from 'lucide-react';
 import { useWishlistStore } from '@/stores/wishlist.store';
 import { useCartStore } from '@/stores/cart.store';
 import { useUIStore } from '@/stores/ui.store';
 import { MegaMenu } from './MegaMenu';
 import { MobileMenu } from './MobileMenu';
+import { AccountDropdown } from './AccountDropdown';
 import { cn } from '@/shared/lib/cn';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
   const wishlistCount = useWishlistStore((s) => s.getCount());
   const cartCount = useCartStore((s) => s.getCount());
   const { openCart } = useUIStore();
@@ -125,14 +124,7 @@ export const Header: React.FC = () => {
             <Search className="h-4 w-4 stroke-[1.75]" />
           </button>
 
-          <Link
-            to={user ? ROUTES.PROFILE : ROUTES.AUTH}
-            data-testid="header-account-btn"
-            className="hidden sm:inline-flex p-1.5 text-ink hover:text-muted transition-colors focus-visible:outline-none"
-            aria-label="My Account"
-          >
-            <UserIcon className="h-4 w-4 stroke-[1.75]" />
-          </Link>
+          <AccountDropdown />
 
           <Link
             to={ROUTES.WISHLIST}

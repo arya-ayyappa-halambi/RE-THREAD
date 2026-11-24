@@ -18,7 +18,20 @@ export const AuthPage: React.FC = () => {
 
   const [step, setStep] = useState<AuthWizardStep>('credentials');
   const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [isSellerAccount, setIsSellerAccount] = useState(false);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+
+  const handleDemoLogin = (demoUser: User) => {
+    setUser(demoUser);
+    if (demoUser.role === 'admin') {
+      navigate(ROUTES.ADMIN_DASHBOARD);
+    } else if (demoUser.sellerProfileId) {
+      navigate(ROUTES.SELLER_DASHBOARD);
+    } else {
+      navigate(ROUTES.USER_HOME);
+    }
+  };
 
   const handleGoogleSignIn = () => {
     const googleUser: User = {
@@ -35,8 +48,14 @@ export const AuthPage: React.FC = () => {
     navigate(ROUTES.USER_HOME);
   };
 
-  const handleEmailSubmitted = (submittedEmail: string) => {
+  const handleEmailSubmitted = (
+    submittedEmail: string,
+    _mode: 'login' | 'signup',
+    extra?: { name?: string; accountType?: 'buyer' | 'seller' }
+  ) => {
     setEmail(submittedEmail);
+    if (extra?.name) setFullName(extra.name);
+    if (extra?.accountType === 'seller') setIsSellerAccount(true);
     setStep('otp');
   };
 
@@ -57,11 +76,12 @@ export const AuthPage: React.FC = () => {
   const handleOnboardingComplete = (data: OnboardingData) => {
     const newUser: User = {
       id: generateId(),
-      name: data.name,
+      name: fullName || data.name,
       email,
       phone: data.phone,
       locality: data.locality,
       role: 'user',
+      sellerProfileId: isSellerAccount ? `seller-${generateId().slice(0, 6)}` : undefined,
       twoFactorEnabled,
       interests: { occasions: data.occasions, categories: data.categories },
       createdAt: new Date().toISOString(),
@@ -71,7 +91,7 @@ export const AuthPage: React.FC = () => {
     data.categories.forEach((cat) => track({ type: 'view_category', value: cat }));
 
     setUser(newUser);
-    navigate(ROUTES.USER_HOME);
+    navigate(isSellerAccount ? ROUTES.SELLER_DASHBOARD : ROUTES.USER_HOME);
   };
 
   return (
@@ -93,6 +113,7 @@ export const AuthPage: React.FC = () => {
           <AuthStepCredentials
             onGoogleSignIn={handleGoogleSignIn}
             onSubmitEmail={handleEmailSubmitted}
+            onDemoLogin={handleDemoLogin}
           />
         )}
 

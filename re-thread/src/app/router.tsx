@@ -38,6 +38,7 @@ const TicketDetailPage = React.lazy(() => import('@/features/support/pages/Ticke
 const ProfilePage = React.lazy(() => import('@/features/profile/pages/ProfilePage'));
 const PublicSellerPage = React.lazy(() => import('@/features/seller/pages/PublicSellerPage'));
 const AdminDashboardPage = React.lazy(() => import('@/features/admin/pages/AdminDashboardPage'));
+const AdminUsersPage = React.lazy(() => import('@/features/admin/pages/AdminUsersPage'));
 const AdminVerificationPage = React.lazy(() => import('@/features/admin/pages/AdminVerificationPage'));
 const AdminListingsPage = React.lazy(() => import('@/features/admin/pages/AdminListingsPage'));
 const AdminComplaintsPage = React.lazy(() => import('@/features/admin/pages/AdminComplaintsPage'));
@@ -101,6 +102,7 @@ export const router = createBrowserRouter([
     element: <AdminLayout />,
     children: [
       { index: true, element: wrap(AdminDashboardPage) },
+      { path: ROUTES.ADMIN_USERS, element: wrap(AdminUsersPage) },
       { path: ROUTES.ADMIN_VERIFICATION, element: wrap(AdminVerificationPage) },
       { path: ROUTES.ADMIN_LISTINGS, element: wrap(AdminListingsPage) },
       { path: ROUTES.ADMIN_COMPLAINTS, element: wrap(AdminComplaintsPage) },

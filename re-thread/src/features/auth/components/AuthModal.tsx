@@ -32,6 +32,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [email, setEmail] = useState('');
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
 
+  const handleDemoLogin = (demoUser: User) => {
+    setUser(demoUser);
+    onOpenChange(false);
+    onSuccess?.();
+    if (demoUser.role === 'admin') {
+      navigate(ROUTES.ADMIN_DASHBOARD);
+    } else if (demoUser.sellerProfileId) {
+      navigate(ROUTES.SELLER_DASHBOARD);
+    } else {
+      navigate(ROUTES.USER_HOME);
+    }
+  };
+
   const handleGoogleSignIn = () => {
     const googleUser: User = {
       id: 'google-user-' + generateId().slice(0, 6),
@@ -115,6 +128,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <AuthStepCredentials
             onGoogleSignIn={handleGoogleSignIn}
             onSubmitEmail={handleEmailSubmitted}
+            onDemoLogin={handleDemoLogin}
           />
         )}
 

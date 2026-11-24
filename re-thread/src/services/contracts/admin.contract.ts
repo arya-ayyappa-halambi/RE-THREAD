@@ -1,4 +1,4 @@
-import type { SellerProfile, Listing, Ticket } from '@/shared/types';
+import type { SellerProfile, Listing, Ticket, User } from '@/shared/types';
 
 export interface VerificationDecision {
   approved: boolean;
@@ -19,10 +19,14 @@ export interface AdminStats {
   pendingVerifications: number;
   flaggedListings: number;
   openComplaints: number;
+  totalUsers: number;
 }
 
 export interface AdminContract {
   stats(): Promise<AdminStats>;
+  listUsers(filters?: { query?: string; role?: string; status?: string }): Promise<User[]>;
+  updateUserRole(userId: string, role: 'user' | 'admin'): Promise<User>;
+  toggleUserStatus(userId: string): Promise<User>;
   verificationQueue(): Promise<SellerProfile[]>;
   decideVerification(sellerId: string, decision: VerificationDecision): Promise<SellerProfile>;
   flaggedListings(): Promise<Listing[]>;

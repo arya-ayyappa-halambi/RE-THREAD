@@ -68,6 +68,7 @@ export interface User {
   locality?: string;
   avatarUrl?: string;
   role: 'user' | 'admin';
+  status?: 'active' | 'suspended';
   twoFactorEnabled: boolean;
   sellerProfileId?: Id;
   interests: { occasions: Occasion[]; categories: Category[] };

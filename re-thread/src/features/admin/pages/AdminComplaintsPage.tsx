@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { admin as adminService } from '@/services';
 import type { Ticket } from '@/shared/types';
 import { Button, Badge, Skeleton, EmptyState } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
+import { ROUTES } from '@/config/routes';
 import { MessageSquare, ShieldAlert, CheckCircle2 } from 'lucide-react';
 
 export const AdminComplaintsPage: React.FC = () => {
@@ -37,6 +39,24 @@ export const AdminComplaintsPage: React.FC = () => {
 
   return (
     <div data-testid="admin-complaints-page" className="space-y-6">
+      {/* Top Admin Navigation */}
+      <div className="flex border-b border-line gap-6 text-xs uppercase tracking-widest font-mono overflow-x-auto pb-1">
+        <Link to={ROUTES.ADMIN} className="pb-2 text-muted hover:text-ink transition-colors">
+          Overview
+        </Link>
+        <Link to={ROUTES.ADMIN_USERS} className="pb-2 text-muted hover:text-ink transition-colors">
+          User Directory
+        </Link>
+        <Link to={ROUTES.ADMIN_VERIFICATION} className="pb-2 text-muted hover:text-ink transition-colors">
+          Verifications
+        </Link>
+        <Link to={ROUTES.ADMIN_LISTINGS} className="pb-2 text-muted hover:text-ink transition-colors">
+          Flagged AI
+        </Link>
+        <Link to={ROUTES.ADMIN_COMPLAINTS} className="border-b-2 border-ink pb-2 text-ink font-semibold">
+          Grievances
+        </Link>
+      </div>
       <div className="pb-4 border-b border-line flex items-center justify-between">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Trust & Safety</span>

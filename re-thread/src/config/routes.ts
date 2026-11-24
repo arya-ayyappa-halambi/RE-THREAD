@@ -37,6 +37,8 @@ export const ROUTES = {
   STORIES: '/stories',
   STORY_DETAIL: '/stories/:slug',
   ADMIN: '/admin',
+  ADMIN_DASHBOARD: '/admin',
+  ADMIN_USERS: '/admin/users',
   ADMIN_VERIFICATION: '/admin/verification',
   ADMIN_LISTINGS: '/admin/listings',
   ADMIN_COMPLAINTS: '/admin/complaints',

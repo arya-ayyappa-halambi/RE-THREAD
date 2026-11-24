@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { admin as adminService } from '@/services';
 import type { Listing } from '@/shared/types';
 import { Button, Badge, Skeleton, EmptyState } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { formatINR } from '@/shared/lib/format';
+import { ROUTES } from '@/config/routes';
 import { AlertTriangle, Check, Trash2, Tag } from 'lucide-react';
 
 export const AdminListingsPage: React.FC = () => {
@@ -41,6 +43,24 @@ export const AdminListingsPage: React.FC = () => {
 
   return (
     <div data-testid="admin-listings-page" className="space-y-6">
+      {/* Top Admin Navigation */}
+      <div className="flex border-b border-line gap-6 text-xs uppercase tracking-widest font-mono overflow-x-auto pb-1">
+        <Link to={ROUTES.ADMIN} className="pb-2 text-muted hover:text-ink transition-colors">
+          Overview
+        </Link>
+        <Link to={ROUTES.ADMIN_USERS} className="pb-2 text-muted hover:text-ink transition-colors">
+          User Directory
+        </Link>
+        <Link to={ROUTES.ADMIN_VERIFICATION} className="pb-2 text-muted hover:text-ink transition-colors">
+          Verifications
+        </Link>
+        <Link to={ROUTES.ADMIN_LISTINGS} className="border-b-2 border-ink pb-2 text-ink font-semibold">
+          Flagged AI
+        </Link>
+        <Link to={ROUTES.ADMIN_COMPLAINTS} className="pb-2 text-muted hover:text-ink transition-colors">
+          Grievances
+        </Link>
+      </div>
       <div className="pb-4 border-b border-line flex items-center justify-between">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Catalog Audit</span>

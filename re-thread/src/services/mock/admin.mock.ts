@@ -6,7 +6,7 @@ import type {
   ListingDecision,
   ComplaintResolution,
 } from '../contracts/admin.contract';
-import type { SellerProfile, Listing, Ticket } from '@/shared/types';
+import type { SellerProfile, Listing, Ticket, User } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
 
@@ -16,6 +16,7 @@ export const adminMock: AdminContract = {
     const sellers = db.get<SellerProfile[]>('sellers') ?? [];
     const listings = db.get<Listing[]>('listings') ?? [];
     const tickets = db.get<Ticket[]>('tickets') ?? [];
+    const users = db.get<User[]>('users') ?? [];
 
     const pendingVerifications = sellers.filter((s) => s.verification.status === 'pending').length;
     const flagged = listings.filter((l) => l.status === 'flagged' || l.status === 'pending-ai').length;
@@ -25,7 +26,65 @@ export const adminMock: AdminContract = {
       pendingVerifications,
       flaggedListings: flagged,
       openComplaints,
+      totalUsers: users.length,
     };
+  },
+
+  async listUsers(filters?: { query?: string; role?: string; status?: string }): Promise<User[]> {
+    await simulateLatency();
+    let users = db.get<User[]>('users') ?? [];
+
+    if (filters?.query) {
+      const q = filters.query.toLowerCase();
+      users = users.filter(
+        (u) =>
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.locality && u.locality.toLowerCase().includes(q))
+      );
+    }
+
+    if (filters?.role && filters.role !== 'all') {
+      if (filters.role === 'seller') {
+        users = users.filter((u) => Boolean(u.sellerProfileId));
+      } else if (filters.role === 'admin') {
+        users = users.filter((u) => u.role === 'admin');
+      } else if (filters.role === 'buyer') {
+        users = users.filter((u) => u.role === 'user' && !u.sellerProfileId);
+      }
+    }
+
+    if (filters?.status && filters.status !== 'all') {
+      users = users.filter((u) => (u.status ?? 'active') === filters.status);
+    }
+
+    return users;
+  },
+
+  async updateUserRole(userId: string, role: 'user' | 'admin'): Promise<User> {
+    await simulateLatency();
+    const users = db.get<User[]>('users') ?? [];
+    const idx = users.findIndex((u) => u.id === userId);
+    if (idx === -1) throw new AppError('not-found', `User ${userId} not found.`);
+
+    const updated: User = { ...users[idx]!, role };
+    users[idx] = updated;
+    db.set('users', users);
+    return updated;
+  },
+
+  async toggleUserStatus(userId: string): Promise<User> {
+    await simulateLatency();
+    const users = db.get<User[]>('users') ?? [];
+    const idx = users.findIndex((u) => u.id === userId);
+    if (idx === -1) throw new AppError('not-found', `User ${userId} not found.`);
+
+    const currentStatus = users[idx]!.status ?? 'active';
+    const newStatus = currentStatus === 'active' ? 'suspended' : 'active';
+    const updated: User = { ...users[idx]!, status: newStatus };
+    users[idx] = updated;
+    db.set('users', users);
+    return updated;
   },
 
   async verificationQueue(): Promise<SellerProfile[]> {

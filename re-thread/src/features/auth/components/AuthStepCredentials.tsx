@@ -1,23 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Button, Input } from '@/shared/ui';
-import { Mail, Lock } from 'lucide-react';
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, ShieldCheck, Sparkles, Building2 } from 'lucide-react';
+import type { User } from '@/shared/types';
 
 export interface AuthStepCredentialsProps {
   onGoogleSignIn: () => void;
-  onSubmitEmail: (email: string, mode: 'login' | 'signup') => void;
+  onSubmitEmail: (
+    email: string,
+    mode: 'login' | 'signup',
+    extra?: { name?: string; accountType?: 'buyer' | 'seller' }
+  ) => void;
+  onDemoLogin?: (demoUser: User) => void;
 }
+
+const DEMO_ACCOUNTS: User[] = [
+  {
+    id: 'user-aarav',
+    name: 'Aarav Patel',
+    email: 'aarav.patel@gmail.com',
+    locality: 'Koramangala',
+    role: 'user',
+    twoFactorEnabled: false,
+    interests: { occasions: ['brunch', 'resort'], categories: ['men'] },
+    createdAt: '2025-06-12T10:00:00.000Z',
+  },
+  {
+    id: 'user-kavya',
+    name: 'Kavya Sharma',
+    email: 'kavya.sharma@yahoo.com',
+    locality: 'HSR Layout',
+    role: 'user',
+    sellerProfileId: 'seller-kavya',
+    twoFactorEnabled: true,
+    interests: { occasions: ['festive', 'brunch'], categories: ['women'] },
+    createdAt: '2024-11-01T09:00:00.000Z',
+  },
+  {
+    id: 'user-admin',
+    name: 'RE-thread Admin',
+    email: 'admin@re-thread.in',
+    locality: 'Bengaluru',
+    role: 'admin',
+    twoFactorEnabled: true,
+    interests: { occasions: [], categories: [] },
+    createdAt: '2024-01-01T00:00:00.000Z',
+  },
+];
 
 export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
   onGoogleSignIn,
   onSubmitEmail,
+  onDemoLogin,
 }) => {
-  const [tab, setTab] = useState<'login' | 'signup'>('signup');
+  const [tab, setTab] = useState<'login' | 'signup'>('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [accountType, setAccountType] = useState<'buyer' | 'seller'>('buyer');
   const [error, setError] = useState('');
+
+  // Password strength evaluation
+  const passwordStrength = useMemo(() => {
+    if (!password) return { score: 0, label: '', color: 'bg-line' };
+    let score = 0;
+    if (password.length >= 8) score += 1;
+    if (/[0-9]/.test(password)) score += 1;
+    if (/[^A-Za-z0-9]/.test(password) || /[A-Z]/.test(password)) score += 1;
+
+    if (score === 1) return { score: 1, label: 'Weak', color: 'bg-red-500' };
+    if (score === 2) return { score: 2, label: 'Medium', color: 'bg-amber-500' };
+    return { score: 3, label: 'Strong', color: 'bg-emerald-600' };
+  }, [password]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (tab === 'signup' && !name.trim()) {
+      setError('Please provide your full name.');
+      return;
+    }
     if (!email || !email.includes('@')) {
       setError('Please provide a valid email address.');
       return;
@@ -27,7 +88,7 @@ export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
       return;
     }
     setError('');
-    onSubmitEmail(email, tab);
+    onSubmitEmail(email, tab, { name: name.trim(), accountType });
   };
 
   return (
@@ -36,7 +97,7 @@ export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
       <Button
         variant="secondary"
         size="md"
-        className="w-full relative py-3"
+        className="w-full relative py-3 border border-line hover:border-ink transition-colors"
         onClick={onGoogleSignIn}
         data-testid="auth-google-btn"
       >
@@ -73,46 +134,134 @@ export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
       <div className="flex border-b border-line">
         <button
           type="button"
-          onClick={() => setTab('signup')}
+          onClick={() => {
+            setTab('login');
+            setError('');
+          }}
+          data-testid="auth-tab-login"
           className={`flex-1 pb-2.5 text-xs uppercase tracking-widest font-medium border-b-2 transition-colors ${
-            tab === 'signup' ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted'
+            tab === 'login' ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'
           }`}
         >
-          Sign Up
+          Sign In
         </button>
         <button
           type="button"
-          onClick={() => setTab('login')}
+          onClick={() => {
+            setTab('signup');
+            setError('');
+          }}
+          data-testid="auth-tab-signup"
           className={`flex-1 pb-2.5 text-xs uppercase tracking-widest font-medium border-b-2 transition-colors ${
-            tab === 'login' ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted'
+            tab === 'signup' ? 'border-ink text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'
           }`}
         >
-          Log In
+          Create Account
         </button>
       </div>
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Name input (Sign Up Only) */}
+        {tab === 'signup' && (
+          <div>
+            <Input
+              label="Full Name *"
+              type="text"
+              required
+              placeholder="e.g. Priya Sharma"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              leftIcon={<UserIcon className="h-4 w-4 text-muted" />}
+              data-testid="auth-name-input"
+            />
+          </div>
+        )}
+
+        {/* Account Type Selector (Sign Up Only) */}
+        {tab === 'signup' && (
+          <div className="space-y-1.5">
+            <label className="block text-[11px] uppercase tracking-wider text-muted font-medium">
+              I want to:
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAccountType('buyer')}
+                className={`py-2 px-3 border text-left flex items-center gap-2 transition-colors ${
+                  accountType === 'buyer' ? 'border-ink bg-mist/60 text-ink font-medium' : 'border-line text-muted'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="text-xs">Shop & Rent</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountType('seller')}
+                className={`py-2 px-3 border text-left flex items-center gap-2 transition-colors ${
+                  accountType === 'seller' ? 'border-ink bg-mist/60 text-ink font-medium' : 'border-line text-muted'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span className="text-xs">Sell & Rent Out</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Email */}
         <Input
-          label="Email Address"
+          label="Email Address *"
           type="email"
           required
           placeholder="your.email@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          leftIcon={<Mail className="h-4 w-4" />}
+          leftIcon={<Mail className="h-4 w-4 text-muted" />}
           data-testid="auth-email-input"
         />
-        <Input
-          label="Password"
-          type="password"
-          required
-          placeholder="••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          leftIcon={<Lock className="h-4 w-4" />}
-          data-testid="auth-password-input"
-        />
+
+        {/* Password with Show/Hide toggle */}
+        <div className="relative">
+          <Input
+            label="Password *"
+            type={showPassword ? 'text' : 'password'}
+            required
+            placeholder="Min 6 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            leftIcon={<Lock className="h-4 w-4 text-muted" />}
+            data-testid="auth-password-input"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-2.5 top-[29px] text-muted hover:text-ink p-1 focus:outline-none"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Password Strength Meter (Sign Up Only) */}
+        {tab === 'signup' && password.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px] text-muted font-mono">
+              <span>Security strength:</span>
+              <span className="font-medium text-ink">{passwordStrength.label}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 h-1">
+              {[1, 2, 3].map((level) => (
+                <div
+                  key={level}
+                  className={`h-full transition-colors ${
+                    level <= passwordStrength.score ? passwordStrength.color : 'bg-line'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {error && <p className="text-xs text-danger">{error}</p>}
 
@@ -120,13 +269,49 @@ export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
           type="submit"
           variant="primary"
           size="md"
-          className="w-full"
+          className="w-full py-2.5 uppercase tracking-widest text-xs"
           data-testid="auth-submit-btn"
         >
-          {tab === 'signup' ? 'Continue to Verification' : 'Log In'}
+          {tab === 'signup' ? 'Create Account & Continue' : 'Sign In'}
         </Button>
       </form>
+
+      {/* Presentation Fast-Switch Demo Accounts */}
+      {onDemoLogin && (
+        <div className="pt-4 border-t border-line space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-muted flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-muted" /> Demo Profiles (1-Click Test)
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => onDemoLogin(DEMO_ACCOUNTS[0]!)}
+              className="p-1.5 border border-line bg-mist/30 hover:border-ink hover:bg-mist text-ink text-center transition-colors font-medium truncate"
+              title="Aarav (Buyer)"
+            >
+              Buyer (Aarav)
+            </button>
+            <button
+              type="button"
+              onClick={() => onDemoLogin(DEMO_ACCOUNTS[1]!)}
+              className="p-1.5 border border-line bg-mist/30 hover:border-ink hover:bg-mist text-ink text-center transition-colors font-medium truncate"
+              title="Kavya (Seller)"
+            >
+              Seller (Kavya)
+            </button>
+            <button
+              type="button"
+              onClick={() => onDemoLogin(DEMO_ACCOUNTS[2]!)}
+              className="p-1.5 border border-line bg-mist/30 hover:border-ink hover:bg-mist text-ink text-center transition-colors font-medium truncate"
+              title="Platform Admin"
+            >
+              Admin Ops
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
-

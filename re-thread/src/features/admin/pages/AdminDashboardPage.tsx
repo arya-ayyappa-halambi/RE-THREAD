@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { admin as adminService } from '@/services';
 import type { AdminStats } from '@/services/contracts/admin.contract';
 import { Skeleton } from '@/shared/ui';
 import { ROUTES } from '@/config/routes';
-import { CheckSquare, AlertTriangle, MessageSquare, ArrowRight, ShieldCheck } from 'lucide-react';
+import { CheckSquare, AlertTriangle, MessageSquare, ArrowRight, ShieldCheck, Users } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -23,14 +23,22 @@ export const AdminDashboardPage: React.FC = () => {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-40 w-full" />)}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-40 w-full" />)}
         </div>
       </div>
     );
   }
 
   const statCards = [
+    {
+      title: 'User Accounts',
+      count: stats?.totalUsers ?? 5,
+      description: 'Registered buyers, boutique sellers, and platform staff.',
+      link: ROUTES.ADMIN_USERS,
+      icon: Users,
+      testId: 'card-users',
+    },
     {
       title: 'Store Verifications',
       count: stats?.pendingVerifications ?? 0,
@@ -59,12 +67,31 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div data-testid="admin-dashboard-page" className="space-y-8">
+      {/* Top Admin Navigation */}
+      <div className="flex border-b border-line gap-6 text-xs uppercase tracking-widest font-mono overflow-x-auto pb-1">
+        <Link to={ROUTES.ADMIN} className="border-b-2 border-ink pb-2 text-ink font-semibold">
+          Overview
+        </Link>
+        <Link to={ROUTES.ADMIN_USERS} className="pb-2 text-muted hover:text-ink transition-colors">
+          User Directory
+        </Link>
+        <Link to={ROUTES.ADMIN_VERIFICATION} className="pb-2 text-muted hover:text-ink transition-colors">
+          Verifications
+        </Link>
+        <Link to={ROUTES.ADMIN_LISTINGS} className="pb-2 text-muted hover:text-ink transition-colors">
+          Flagged AI
+        </Link>
+        <Link to={ROUTES.ADMIN_COMPLAINTS} className="pb-2 text-muted hover:text-ink transition-colors">
+          Grievances
+        </Link>
+      </div>
+
       <div>
         <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Platform Governance</span>
         <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">Admin Operations Lite</h1>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {statCards.map(({ title, count, description, link, icon: Icon, testId }) => (
           <div
             key={title}
