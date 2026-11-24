@@ -1,20 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { aiCheck as aiCheckService } from '@/services';
 import type { AiCheckResult } from '@/shared/types';
 import { Badge, Button } from '@/shared/ui';
-import { Camera, AlertTriangle, CheckCircle2, RefreshCw, X, Sparkles } from 'lucide-react';
+import { Camera, AlertTriangle, CheckCircle2, RefreshCw, X, Sparkles, Upload } from 'lucide-react';
 
 export interface AiPhotoUploaderProps {
   images: string[];
   onChange: (images: string[]) => void;
   aiResult: AiCheckResult | null;
   onAiResultChange: (res: AiCheckResult | null) => void;
+  isAcknowledged?: boolean;
+  onAcknowledge?: () => void;
 }
 
 const SAMPLE_PHOTOS = [
-  '/mock/kurta.jpg',
-  '/mock/kurta-back.jpg',
-  '/mock/kurta-tag.jpg',
+  'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&h=800&q=80',
+  'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=600&h=800&q=80',
+  'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?auto=format&fit=crop&w=600&h=800&q=80',
 ];
 
 export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
@@ -22,13 +24,26 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
   onChange,
   aiResult,
   onAiResultChange,
+  isAcknowledged,
+  onAcknowledge,
 }) => {
   const [checking, setChecking] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleAddSamplePhotos = async () => {
     const updated = [...images, ...SAMPLE_PHOTOS].slice(0, 5);
     onChange(updated);
     await runAiCheck(updated);
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    if (selected.length === 0) return;
+
+    const urls = selected.map((file) => URL.createObjectURL(file));
+    const combined = [...images, ...urls].slice(0, 5);
+    onChange(combined);
+    await runAiCheck(combined, selected);
   };
 
   const handleRemovePhoto = (idx: number) => {
@@ -37,12 +52,24 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
     if (next.length < 3) onAiResultChange(null);
   };
 
-  const runAiCheck = async (photos: string[]) => {
+  const runAiCheck = async (photos: string[], directFiles?: File[]) => {
     setChecking(true);
     try {
-      // Create mock file representations to feed to aiCheckService
-      const mockFiles = photos.map((_, i) => new File(['dummy'], `garment-${i + 1}.jpg`, { type: 'image/jpeg' }));
-      const result = await aiCheckService.checkImages(mockFiles);
+      const filesToInspect = directFiles && directFiles.length > 0
+        ? directFiles
+        : await Promise.all(
+            photos.map(async (src, i) => {
+              try {
+                const res = await fetch(src);
+                const blob = await res.blob();
+                return new File([blob], `garment-${i + 1}.jpg`, { type: 'image/jpeg' });
+              } catch {
+                return new File(['dummy'], `garment-${i + 1}.jpg`, { type: 'image/jpeg' });
+              }
+            })
+          );
+
+      const result = await aiCheckService.checkImages(filesToInspect);
       onAiResultChange(result);
     } catch {
       onAiResultChange(null);
@@ -85,16 +112,34 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
         ))}
 
         {images.length < 5 && (
-          <button
-            type="button"
-            onClick={handleAddSamplePhotos}
-            data-testid="add-sample-photos-btn"
-            className="aspect-[3/4] border-2 border-dashed border-line hover:border-ink flex flex-col items-center justify-center gap-1.5 p-3 text-center transition-colors bg-mist/20"
-          >
-            <Camera className="w-5 h-5 text-muted" />
-            <span className="text-[11px] text-ink font-medium">Add Photos</span>
-            <span className="text-[9px] text-muted">Demo quick-add</span>
-          </button>
+          <div className="flex flex-col gap-1.5">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              multiple
+              accept="image/*"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              data-testid="upload-photos-btn"
+              className="aspect-[3/4] border-2 border-dashed border-line hover:border-ink flex flex-col items-center justify-center gap-1.5 p-3 text-center transition-colors bg-mist/20 cursor-pointer"
+            >
+              <Upload className="w-5 h-5 text-ink" />
+              <span className="text-[11px] text-ink font-medium">Upload Photos</span>
+              <span className="text-[9px] text-muted">From device</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAddSamplePhotos}
+              data-testid="add-sample-photos-btn"
+              className="text-[10px] text-muted hover:text-ink underline text-center"
+            >
+              or demo samples
+            </button>
+          </div>
         )}
       </div>
 
@@ -110,9 +155,9 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
             data-testid="run-ai-check-btn"
           >
             <Sparkles className="w-3.5 h-3.5 mr-1.5 text-ink" />
-            <span>{aiResult ? 'Re-Run AI Quality Audit' : 'Run AI Quality Audit'}</span>
+            <span>{aiResult ? 'Re-Run Local AI Verification' : 'Run Local AI Verification'}</span>
           </Button>
-          {checking && <span className="text-xs text-muted font-mono flex items-center gap-1.5"><RefreshCw className="w-3 h-3 animate-spin" /> Inspecting sharpness, lighting & tags...</span>}
+          {checking && <span className="text-xs text-muted font-mono flex items-center gap-1.5"><RefreshCw className="w-3 h-3 animate-spin" /> Running ONNX YOLOv8 defect & quality inference...</span>}
         </div>
       )}
 
@@ -135,17 +180,24 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
               ) : (
                 <>
                   <AlertTriangle className="w-4 h-4 text-danger" />
-                  <span className="font-medium text-danger uppercase tracking-wider">Fix These Photos (Flagged)</span>
+                  <span className="font-medium text-danger uppercase tracking-wider">Quality Notice</span>
                   <Badge variant="danger" size="sm">Score: {aiResult.score}%</Badge>
+                  {isAcknowledged && <Badge variant="warn" size="sm">Flaws Disclosed</Badge>}
                 </>
               )}
             </div>
-            <span className="text-[10px] font-mono text-muted">Verified by DeepMind Vision</span>
+            <span className="text-[10px] font-mono text-muted">Local ONNX YOLOv8 Active</span>
           </div>
 
+          {aiResult.status === 'pass' && (
+            <p className="text-[11px] text-muted pt-1">
+              Garment fabric condition, lighting, and optical sharpness verified on-device. No severe flaws found.
+            </p>
+          )}
+
           {aiResult.status === 'flagged' && aiResult.issues.length > 0 && (
-            <div className="pt-2 border-t border-danger/20 space-y-1">
-              <p className="font-medium text-danger text-[11px] uppercase tracking-wider">Issues to Fix:</p>
+            <div className="pt-2 border-t border-danger/20 space-y-2">
+              <p className="font-medium text-danger text-[11px] uppercase tracking-wider">Detected Items:</p>
               <ul className="list-disc pl-5 space-y-0.5 text-ink">
                 {aiResult.issues.map((issue, i) => (
                   <li key={i} data-testid={`ai-issue-${issue.code}`}>
@@ -153,9 +205,22 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-muted pt-1">
-                Note: Flagged photos prevent listing publication. Please upload clearer photos to proceed.
-              </p>
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-line/50">
+                <p className="text-[11px] text-muted">
+                  Replace flagged photos with clearer ones, or disclose known pre-loved wear to continue.
+                </p>
+                {onAcknowledge && !isAcknowledged && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onAcknowledge}
+                    className="text-xs shrink-0"
+                  >
+                    Disclose Flaws & Proceed
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>

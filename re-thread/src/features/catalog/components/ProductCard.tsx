@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 import { useWishlistStore } from '@/stores/wishlist.store';
 import { Price } from '@/shared/ui';
 import type { Listing } from '@/shared/types';
 import { cn } from '@/shared/lib/cn';
+import { getAppropriateImage } from '@/shared/lib/clothingImages';
 
 export interface ProductCardProps {
   listing: Listing;
@@ -21,6 +22,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const { toggleListing, hasListing } = useWishlistStore();
   const isWishlisted = hasListing(listing.id);
+
+  const resolveImage = useCallback(() => {
+    const raw = listing.images?.[0];
+    if (
+      !raw ||
+      raw.includes('picsum.photos') ||
+      raw.includes('photo-1590735213920-68192a487bc2') ||
+      raw.includes('photo-1551488831-00ddcb6c6bd3') ||
+      raw.includes('photo-1507003211169-0a1dd7228f2d')
+    ) {
+      return getAppropriateImage(listing.title, listing.type);
+    }
+    return raw;
+  }, [listing.images, listing.title, listing.type]);
+
+  const [imgSrc, setImgSrc] = useState(resolveImage);
+
+  useEffect(() => {
+    setImgSrc(resolveImage());
+  }, [resolveImage]);
 
   const detailUrl = listing.kind === 'rent' ? `/rent/${listing.id}` : `/product/${listing.id}`;
 
@@ -43,9 +64,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="relative w-full aspect-[3/4] bg-mist overflow-hidden mb-3">
         <Link to={detailUrl} onClick={handleClick} className="block w-full h-full">
           <img
-            src={listing.images[0] ?? ''}
+            src={imgSrc}
             alt={listing.title}
             loading="lazy"
+            onError={() => setImgSrc(getAppropriateImage(listing.title, listing.type))}
             className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
           />
         </Link>

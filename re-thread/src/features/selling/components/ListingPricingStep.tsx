@@ -1,14 +1,16 @@
 import React from 'react';
 import type { ListingDraftData } from '@/services/contracts/selling.contract';
+import type { GarmentAppraisal } from '@/services/ai/vlmAppraiser';
 import { formatINR } from '@/shared/lib/format';
 import { ShieldCheck, Sparkles, Tag } from 'lucide-react';
 
 export interface ListingPricingStepProps {
   data: ListingDraftData;
   onChange: (fields: Partial<ListingDraftData>) => void;
+  appraisal?: GarmentAppraisal | null;
 }
 
-export const ListingPricingStep: React.FC<ListingPricingStepProps> = ({ data, onChange }) => {
+export const ListingPricingStep: React.FC<ListingPricingStepProps> = ({ data, onChange, appraisal }) => {
   const isRent = data.kind === 'rent';
   const mrp = data.mrp ?? 2499;
   const price = data.price ?? 999;
@@ -17,6 +19,22 @@ export const ListingPricingStep: React.FC<ListingPricingStepProps> = ({ data, on
 
   return (
     <div data-testid="listing-pricing-step" className="space-y-6">
+      {appraisal && (
+        <div className="p-3 bg-purple-50/70 border border-purple-200 text-xs rounded-sm space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-purple-900 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+              <Sparkles className="w-3.5 h-3.5 text-purple-600" /> AI Pricing & Valuation Engine
+            </span>
+            <span className="font-mono text-[10px] text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">
+              MRP Est: ₹{appraisal.mrp}
+            </span>
+          </div>
+          <p className="text-[11px] text-purple-800">
+            Suggested benchmark: ₹{appraisal.resalePrice} resale / ₹{appraisal.rent3DayPrice} 3-day rental based on second-hand market demand for {appraisal.brand} ({appraisal.condition}).
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center gap-2 pb-2 border-b border-line">
         <Tag className="w-4 h-4 text-ink" />
         <h3 className="text-xs uppercase tracking-wider font-medium text-ink">

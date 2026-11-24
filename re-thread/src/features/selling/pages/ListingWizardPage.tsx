@@ -10,7 +10,8 @@ import { ROUTES } from '@/config/routes';
 import { AiPhotoUploader } from '../components/AiPhotoUploader';
 import { ListingDetailsStep } from '../components/ListingDetailsStep';
 import { ListingPricingStep } from '../components/ListingPricingStep';
-import { ArrowLeft, ArrowRight, Check, AlertTriangle, Layers } from 'lucide-react';
+import { appraiseGarmentWithVlm, type GarmentAppraisal } from '@/services/ai/vlmAppraiser';
+import { ArrowLeft, ArrowRight, Check, AlertTriangle, Layers, Sparkles } from 'lucide-react';
 
 const STEPS = ['Mode', 'Photos & AI', 'Garment Details', 'Pricing & Returns', 'Review & Publish'];
 const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft';
@@ -33,6 +34,9 @@ export const ListingWizardPage: React.FC = () => {
   const [step, setStep] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [aiResult, setAiResult] = useState<AiCheckResult | null>(null);
+  const [aiAcknowledged, setAiAcknowledged] = useState(false);
+  const [appraisal, setAppraisal] = useState<GarmentAppraisal | null>(null);
+  const [appraising, setAppraising] = useState(false);
 
   const [formData, setFormData] = useState<ListingDraftData>(() => {
     try {
@@ -52,15 +56,45 @@ export const ListingWizardPage: React.FC = () => {
     setFormData((prev) => ({ ...prev, ...fields }));
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step === 1) {
       if ((formData.images?.length ?? 0) < 3) {
         addToast({ type: 'error', message: 'Please upload at least 3 photos to proceed.' });
         return;
       }
-      if (aiResult?.status === 'flagged') {
-        addToast({ type: 'error', message: 'Cannot proceed: Fix flagged photo quality issues before continuing.' });
+      if (aiResult?.status === 'flagged' && !aiAcknowledged) {
+        addToast({ type: 'error', message: 'Cannot proceed: Disclose flaws or upload clearer photos before continuing.' });
         return;
+      }
+
+      // Run Stage 2 Local VLM Appraisal when advancing from photos
+      if (!appraisal && formData.images && formData.images.length > 0) {
+        setAppraising(true);
+        try {
+          const res = await appraiseGarmentWithVlm(formData.images, formData.title);
+          setAppraisal(res);
+          updateFields({
+            title: res.title,
+            brand: res.brand,
+            category: res.category,
+            type: res.type,
+            size: res.size,
+            condition: res.condition,
+            color: res.color,
+            fabric: res.fabric,
+            mrp: res.mrp,
+            price: formData.kind === 'rent' ? res.rent3DayPrice : res.resalePrice,
+            securityDeposit: res.securityDeposit,
+          });
+          addToast({
+            type: 'info',
+            message: `AI Appraised: ${res.brand} (${res.condition}, ${res.rating}★). Details & pricing auto-filled!`,
+          });
+        } catch {
+          // ignore error
+        } finally {
+          setAppraising(false);
+        }
       }
     }
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -71,7 +105,7 @@ export const ListingWizardPage: React.FC = () => {
       addToast({ type: 'error', message: 'You must be signed in to publish.' });
       return;
     }
-    if (aiResult?.status === 'flagged') {
+    if (aiResult?.status === 'flagged' && !aiAcknowledged) {
       addToast({ type: 'error', message: 'Publish blocked: AI quality audit flagged issues with uploaded photos.' });
       return;
     }
@@ -145,17 +179,28 @@ export const ListingWizardPage: React.FC = () => {
             images={formData.images ?? []}
             onChange={(imgs) => updateFields({ images: imgs })}
             aiResult={aiResult}
-            onAiResultChange={setAiResult}
+            onAiResultChange={(res) => {
+              setAiResult(res);
+              setAiAcknowledged(false);
+            }}
+            isAcknowledged={aiAcknowledged}
+            onAcknowledge={() => setAiAcknowledged(true)}
           />
         )}
-        {step === 2 && <ListingDetailsStep data={formData} onChange={updateFields} />}
-        {step === 3 && <ListingPricingStep data={formData} onChange={updateFields} />}
+        {step === 2 && <ListingDetailsStep data={formData} onChange={updateFields} appraisal={appraisal} />}
+        {step === 3 && <ListingPricingStep data={formData} onChange={updateFields} appraisal={appraisal} />}
         {step === 4 && (
           <div className="space-y-4 text-xs">
             <h3 className="text-xs uppercase tracking-wider font-medium text-ink">Review & Confirmation</h3>
             <div className="p-4 bg-mist border border-line space-y-2">
               <div className="flex justify-between font-medium"><span>{formData.title}</span><span className="font-mono">₹{formData.price}</span></div>
               <p className="text-muted">Brand: {formData.brand} · Size: {formData.size} · Mode: {formData.kind?.toUpperCase()}</p>
+              {appraisal && (
+                <div className="text-[11px] text-muted flex items-center gap-1.5 pt-1 border-t border-line">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                  <span>AI Condition Rating: <strong>{appraisal.rating}★ ({appraisal.condition.toUpperCase()})</strong></span>
+                </div>
+              )}
               {aiResult?.status === 'flagged' ? (
                 <div className="p-2 bg-red-100 text-danger flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Photos flagged by AI check.</div>
               ) : (
@@ -171,8 +216,14 @@ export const ListingWizardPage: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back
           </Button>
           {step < STEPS.length - 1 ? (
-            <Button variant="primary" size="sm" onClick={handleNext} data-testid="wizard-next-btn">
-              <span>Continue</span> <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleNext}
+              isLoading={appraising}
+              data-testid="wizard-next-btn"
+            >
+              <span>{appraising ? 'AI Appraising...' : 'Continue'}</span> <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           ) : (
             <Button

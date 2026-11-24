@@ -1,3 +1,17 @@
 .DS_Store
 node_modules/
 *.local
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# ML training cache, large datasets, and checkpoints
+ml-training/.venv/
+ml-training/Clothing-Defect-Detection-1/
+ml-training/runs/
+*.pt
+
+# TypeScript build info
+*.tsbuildinfo

@@ -1,14 +1,33 @@
 import React from 'react';
 import type { ListingDraftData } from '@/services/contracts/selling.contract';
+import type { GarmentAppraisal } from '@/services/ai/vlmAppraiser';
+import { Sparkles } from 'lucide-react';
 
 export interface ListingDetailsStepProps {
   data: ListingDraftData;
   onChange: (fields: Partial<ListingDraftData>) => void;
+  appraisal?: GarmentAppraisal | null;
 }
 
-export const ListingDetailsStep: React.FC<ListingDetailsStepProps> = ({ data, onChange }) => {
+export const ListingDetailsStep: React.FC<ListingDetailsStepProps> = ({ data, onChange, appraisal }) => {
   return (
     <div data-testid="listing-details-step" className="space-y-4 text-xs">
+      {appraisal && (
+        <div className="p-3 bg-purple-50/70 border border-purple-200 text-xs rounded-sm space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-purple-900 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+              <Sparkles className="w-3.5 h-3.5 text-purple-600" /> AI Appraiser (Local VLM Active)
+            </span>
+            <span className="font-mono text-[10px] text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">
+              Condition: {appraisal.condition.toUpperCase()} · Rating: {appraisal.rating}★
+            </span>
+          </div>
+          <p className="text-[11px] text-purple-800">
+            {appraisal.reasoning}
+          </p>
+        </div>
+      )}
+
       <div>
         <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
           Listing Title *

@@ -3,6 +3,7 @@ import type { AiCheckResult } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { useDemoStore } from '@/stores/demo.store';
 import { checkImagesWithGroq, isTestEnv } from '../ai/groqAiCheck';
+import { auditImagesWithLocalOnnx } from '../ai/localOnnxDetector';
 import { log } from '@/shared/lib/logger';
 
 export const aiCheckMock: AiCheckContract = {
@@ -36,7 +37,19 @@ export const aiCheckMock: AiCheckContract = {
       };
     }
 
-    // 2. Real Groq AI quality check when API key is present and not running in Vitest
+    // 2. Real local ONNX model audit when running in browser
+    if (typeof window !== 'undefined' && !isTestEnv() && files.length > 0) {
+      try {
+        log.info('aiCheck', `Auditing ${files.length} image(s) using local ONNX YOLOv8 defect model`);
+        const onnxResult = await auditImagesWithLocalOnnx(files);
+        log.info('aiCheck', `Local ONNX audit completed: status=${onnxResult.status}, score=${onnxResult.score}`);
+        return onnxResult;
+      } catch (err) {
+        log.warn('aiCheck', 'Local ONNX audit encountered error, falling back', err);
+      }
+    }
+
+    // 3. Groq AI quality check when API key is present and not running in Vitest
     const apiKey = import.meta.env['VITE_GROQ_API_KEY'];
     if (apiKey && !isTestEnv() && files.length > 0) {
       try {
