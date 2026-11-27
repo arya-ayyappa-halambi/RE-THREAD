@@ -27,12 +27,12 @@ const RENT_SELLERS = ['seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo
 function generateRentalListings(): Listing[] {
   const listings: Listing[] = [];
 
-  for (let i = 1; i <= 25; i++) {
-    const tpl = RENT_TEMPLATES[(i - 1) % RENT_TEMPLATES.length]!;
-    const locality = RENT_LOCALITIES[(i * 3) % RENT_LOCALITIES.length]!;
-    const sellerId = RENT_SELLERS[(i * 2) % RENT_SELLERS.length]!;
+  for (let i = 1; i <= RENT_TEMPLATES.length; i++) {
+    const tpl = RENT_TEMPLATES[i - 1]!;
+    const locality = RENT_LOCALITIES[i % RENT_LOCALITIES.length]!;
+    const sellerId = RENT_SELLERS[i % RENT_SELLERS.length]!;
     const code = `RT-${10045 + i}`;
-    const baseRent = tpl.baseRent + (i % 4) * 100;
+    const baseRent = tpl.baseRent;
 
     const rentalTerms: RentalTerms = {
       tiers: [
@@ -64,16 +64,16 @@ function generateRentalListings(): Listing[] {
       brand: tpl.brand,
       tags: [tpl.type, 'rental', 'wedding', 'festive', 'designer'],
       occasions: ['wedding', 'festive', 'party', 'formal'],
-      size: ['S', 'M', 'L', 'XL'][i % 4]!,
+      size: ['S', 'M', 'L', 'XL'][(i - 1) % 4]!,
       condition: 'like-new',
       fabric: tpl.fabric,
-      color: ['Midnight Black', 'Deep Navy', 'Crimson Red', 'Royal Emerald', 'Ivory Cream'][i % 5]!,
-      images: [getClothingImageUrl(tpl.type, i), getClothingImageUrl(tpl.type, i + 1)],
+      color: ['Midnight Black', 'Deep Navy', 'Crimson Red', 'Royal Emerald', 'Ivory Cream', 'Charcoal'][(i - 1) % 6]!,
+      images: [getClothingImageUrl(tpl.type, i - 1), getClothingImageUrl(tpl.type, i)],
       price: baseRent,
-      returnPolicy: { enabled: false, windowDays: 0 },
+      returnPolicy: { enabled: true, windowDays: 3 },
       locality,
-      createdAt: new Date(Date.now() - (25 - i) * 86400000).toISOString(),
-      popularity: 80 + (i % 20),
+      createdAt: new Date(Date.now() - (10 - i) * 86400000).toISOString(),
+      popularity: 82 + i * 2,
       status: 'live',
       rental: rentalTerms,
     });

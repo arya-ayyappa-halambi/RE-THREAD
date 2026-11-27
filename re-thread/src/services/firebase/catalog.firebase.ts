@@ -40,10 +40,10 @@ export const catalogFirebase: CatalogContract = {
         .map((d) => d.data() as Listing)
         .filter((l) => l.status === 'live');
 
-      // Merge Firestore listings with mock catalog (Firestore listings take priority)
+      // Merge listings: local mock catalog (fresh drops & user uploads) takes priority
       const mergedMap = new Map<string, Listing>();
-      firestoreItems.forEach((item) => mergedMap.set(item.id, item));
-      mockResult.items.forEach((item) => {
+      mockResult.items.forEach((item) => mergedMap.set(item.id, item));
+      firestoreItems.forEach((item) => {
         if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
       });
 
@@ -144,15 +144,16 @@ export const catalogFirebase: CatalogContract = {
         .map((d) => d.data() as Listing)
         .filter((l) => l.status === 'live');
 
-      // Seamlessly merge uploaded seller products at the very top of feeds!
+      // Local listings (which contain user uploaded items AND fresh refresh drops at the very front) TAKE TOP PRIORITY!
+      const localListings = mockFeeds.freshFromSellers;
       const mergedListings = [
-        ...firestoreListings,
-        ...mockFeeds.freshFromSellers.filter((m) => !firestoreListings.some((f) => f.id === m.id)),
+        ...localListings,
+        ...firestoreListings.filter((f) => !localListings.some((m) => m.id === f.id)),
       ];
 
       return {
         freshFromSellers: mergedListings.slice(0, 12),
-        forYou: mergedListings.slice(0, 8),
+        forYou: mockFeeds.forYou.length > 0 ? mockFeeds.forYou : mergedListings.slice(0, 8),
         trending: [...mergedListings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
         rentSpotlight: mergedListings.filter((l) => l.kind === 'rent').slice(0, 8),
         bundles: mockFeeds.bundles,
@@ -180,9 +181,10 @@ export const catalogFirebase: CatalogContract = {
         return catMatch || occMatch;
       });
 
+      // Local recommendations (including fresh drops and user uploads) take priority!
       return [
-        ...matchedFirestore,
-        ...mockForYou.filter((m) => !matchedFirestore.some((f) => f.id === m.id)),
+        ...mockForYou,
+        ...matchedFirestore.filter((f) => !mockForYou.some((m) => m.id === f.id)),
       ].slice(0, 8);
     } catch {
       return mockForYou;
