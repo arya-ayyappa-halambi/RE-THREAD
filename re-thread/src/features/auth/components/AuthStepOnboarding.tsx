@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
-import { Button, Input, Select, Chip, AddressAutocompleteInput } from '@/shared/ui';
+import React, { useState, useEffect } from 'react';
+import { Button, Input, Chip, AddressAutocompleteInput } from '@/shared/ui';
+import {
+  getLiveDeviceLocation,
+  extractLocalityFromAddress,
+} from '@/shared/lib/geolocation';
+import { MapPin, Navigation, Loader2 } from 'lucide-react';
 import type { Category, Occasion } from '@/shared/types';
 
 export interface OnboardingData {
@@ -32,19 +37,60 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
   const [selectedCats, setSelectedCats] = useState<Category[]>(['men']);
   const [selectedOccasions, setSelectedOccasions] = useState<Occasion[]>(['brunch', 'festive']);
   const [error, setError] = useState('');
+  const [isGpsActive, setIsGpsActive] = useState(false);
+  const [isDetectingGps, setIsDetectingGps] = useState(false);
 
-  const localityOptions = [
-    { value: 'Indiranagar', label: 'Indiranagar' },
-    { value: 'Koramangala', label: 'Koramangala' },
-    { value: 'HSR Layout', label: 'HSR Layout' },
-    { value: 'Jayanagar', label: 'Jayanagar' },
-    { value: 'Malleshwaram', label: 'Malleshwaram' },
-    { value: 'Whitefield', label: 'Whitefield' },
-    { value: 'JP Nagar', label: 'JP Nagar' },
-    { value: 'Basavanagudi', label: 'Basavanagudi' },
-    { value: 'Electronic City', label: 'Electronic City' },
-    { value: 'Rajajinagar', label: 'Rajajinagar' },
-  ];
+  // Automatically detect live location on mount if allowed
+  useEffect(() => {
+    let isMounted = true;
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      setIsDetectingGps(true);
+      getLiveDeviceLocation()
+        .then((res) => {
+          if (!isMounted) return;
+          if (res.locality) {
+            setLocality(res.locality);
+            setIsGpsActive(true);
+          }
+          if (res.addressLine && !addressLine) {
+            setAddressLine(res.addressLine);
+          }
+          if (res.pincode) {
+            setPincode(res.pincode);
+          }
+        })
+        .catch(() => {
+          // Keep current fallback if location permission denied
+        })
+        .finally(() => {
+          if (isMounted) setIsDetectingGps(false);
+        });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleDetectLiveLocation = async () => {
+    setIsDetectingGps(true);
+    try {
+      const res = await getLiveDeviceLocation();
+      if (res.locality) {
+        setLocality(res.locality);
+        setIsGpsActive(true);
+      }
+      if (res.addressLine) {
+        setAddressLine(res.addressLine);
+      }
+      if (res.pincode) {
+        setPincode(res.pincode);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Unable to retrieve GPS coordinates. Please allow location permissions in your browser.');
+    } finally {
+      setIsDetectingGps(false);
+    }
+  };
 
   const categories: { label: string; value: Category }[] = [
     { label: "Women's", value: 'women' },
@@ -95,13 +141,10 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
 
   const handleAddressSelect = (addr: string, loc?: string, pin?: string) => {
     setAddressLine(addr);
-    if (loc) {
-      const match = localityOptions.find(
-        (o) => o.value.toLowerCase() === loc.toLowerCase() || loc.toLowerCase().includes(o.value.toLowerCase())
-      );
-      if (match) {
-        setLocality(match.value);
-      }
+    const resolved = loc || extractLocalityFromAddress(addr);
+    if (resolved) {
+      setLocality(resolved);
+      setIsGpsActive(true);
     }
     if (pin) setPincode(pin);
   };
@@ -114,7 +157,7 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
           Personalize Your Closet
         </h3>
         <p className="text-xs text-muted mt-1">
-          Tell us your Bengaluru neighborhood and styles to seed your personalized “For You” feed.
+          Your neighborhood is determined by your live device location to seed your personalized feed.
         </p>
       </div>
 
@@ -145,13 +188,51 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
             onChange={(e) => setPhone(e.target.value)}
             data-testid="onboarding-phone-input"
           />
-          <Select
-            label="Bengaluru Locality"
-            options={localityOptions}
-            value={locality}
-            onChange={(e) => setLocality(e.target.value)}
-            data-testid="onboarding-locality-select"
-          />
+
+          {/* Bengaluru Locality (Decided solely by Live Location) */}
+          <div className="space-y-1.5" data-testid="onboarding-locality-display">
+            <div className="flex items-center justify-between">
+              <label className="text-xs uppercase tracking-wider text-muted font-medium block">
+                Bengaluru Locality
+              </label>
+              <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Location Only
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 border border-line bg-paper px-3 py-2 rounded-sm min-h-[42px]">
+              <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-medium text-ink block truncate leading-tight">
+                  {locality || 'Detecting live location...'}
+                </span>
+                <span className="text-[10px] text-muted font-mono block">
+                  {isGpsActive ? '📍 GPS calibrated neighborhood' : 'Bengaluru Zone'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleDetectLiveLocation}
+                disabled={isDetectingGps}
+                title="Re-detect live GPS location"
+                className="text-[11px] font-mono text-ink hover:underline flex items-center gap-1 text-right disabled:opacity-50 shrink-0 border border-line px-2 py-1 rounded bg-mist/30"
+              >
+                {isDetectingGps ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin" /> Detecting...
+                  </>
+                ) : (
+                  <>
+                    <Navigation className="w-3 h-3 text-ink" /> Live GPS
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="text-[10.5px] text-muted">
+              Auto-calibrated from device GPS &amp; address to show vintage collections near you.
+            </p>
+          </div>
         </div>
 
         {/* Categories */}

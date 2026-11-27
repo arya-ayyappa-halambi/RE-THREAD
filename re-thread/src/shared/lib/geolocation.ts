@@ -16,19 +16,66 @@ export interface AddressSuggestion {
   pincode?: string;
 }
 
+export const KNOWN_BENGALURU_LOCALITIES = [
+  'Basavanagudi',
+  'Jayanagar',
+  'Indiranagar',
+  'Koramangala',
+  'HSR Layout',
+  'JP Nagar',
+  'Malleshwaram',
+  'Whitefield',
+  'Electronic City',
+  'Rajajinagar',
+  'BTM Layout',
+  'Banashankari',
+  'Sadashivanagar',
+  'Richmond Town',
+  'Bellandur',
+  'Ulsoor',
+  'Domlur',
+  'Marathahalli',
+  'Yelahanka',
+  'Hebbal',
+  'Frazer Town',
+  'Cunningham Road',
+  'Vasanth Nagar',
+  'RT Nagar',
+  'Sanjaynagar',
+  'Vijayanagar',
+  'Kumaraswamy Layout',
+  'Kengeri',
+  'Sarjapur Road',
+  'Bannerghatta Road',
+] as const;
+
+/**
+ * Extracts recognized Bengaluru locality from an address string
+ */
+export function extractLocalityFromAddress(addr: string): string | undefined {
+  if (!addr) return undefined;
+  for (const loc of KNOWN_BENGALURU_LOCALITIES) {
+    if (new RegExp(`\\b${loc}\\b`, 'i').test(addr)) {
+      return loc;
+    }
+  }
+  return undefined;
+}
+
 const BENGALURU_PLACES: AddressSuggestion[] = [
   { id: 'bgl-1', mainText: 'Gandhi Bazaar Main Road', secondaryText: 'Basavanagudi, Bengaluru', fullAddress: 'Gandhi Bazaar Main Road, Basavanagudi, Bengaluru, 560004', locality: 'Basavanagudi', pincode: '560004' },
   { id: 'bgl-2', mainText: 'DVK Towers, K.R. Road', secondaryText: 'Basavanagudi, Bengaluru', fullAddress: '#14 K.R. Road, Basavanagudi, Bengaluru, 560004', locality: 'Basavanagudi', pincode: '560004' },
-  { id: 'bgl-3', mainText: '100 Feet Road', secondaryText: 'Indiranagar, Bengaluru', fullAddress: '100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru, 560038', locality: 'Indiranagar', pincode: '560038' },
-  { id: 'bgl-4', mainText: '12th Main Road', secondaryText: 'HAL 2nd Stage, Indiranagar, Bengaluru', fullAddress: '12th Main Road, Indiranagar, Bengaluru, 560038', locality: 'Indiranagar', pincode: '560038' },
-  { id: 'bgl-5', mainText: '80 Feet Road, 4th Block', secondaryText: 'Koramangala, Bengaluru', fullAddress: '80 Feet Road, 4th Block, Koramangala, Bengaluru, 560034', locality: 'Koramangala', pincode: '560034' },
-  { id: 'bgl-6', mainText: '27th Main Road, Sector 1', secondaryText: 'HSR Layout, Bengaluru', fullAddress: '27th Main Road, Sector 1, HSR Layout, Bengaluru, 560102', locality: 'HSR Layout', pincode: '560102' },
-  { id: 'bgl-7', mainText: '11th Main Road, 4th Block', secondaryText: 'Jayanagar, Bengaluru', fullAddress: '11th Main Road, 4th Block, Jayanagar, Bengaluru, 560011', locality: 'Jayanagar', pincode: '560011' },
-  { id: 'bgl-8', mainText: 'Sampige Road, 7th Cross', secondaryText: 'Malleshwaram, Bengaluru', fullAddress: 'Sampige Road, 7th Cross, Malleshwaram, Bengaluru, 560003', locality: 'Malleshwaram', pincode: '560003' },
-  { id: 'bgl-9', mainText: 'Whitefield Main Road', secondaryText: 'Near ITPL, Whitefield, Bengaluru', fullAddress: 'Whitefield Main Road, Pattandur Agrahara, Whitefield, Bengaluru, 560066', locality: 'Whitefield', pincode: '560066' },
-  { id: 'bgl-10', mainText: '24th Main Road, Phase 2', secondaryText: 'JP Nagar, Bengaluru', fullAddress: '24th Main Road, Phase 2, JP Nagar, Bengaluru, 560078', locality: 'JP Nagar', pincode: '560078' },
-  { id: 'bgl-11', mainText: 'Dr. Rajkumar Road', secondaryText: 'Rajajinagar, Bengaluru', fullAddress: 'Dr. Rajkumar Road, 2nd Block, Rajajinagar, Bengaluru, 560010', locality: 'Rajajinagar', pincode: '560010' },
-  { id: 'bgl-12', mainText: 'Electronic City Phase 1', secondaryText: 'Hosur Road, Bengaluru', fullAddress: 'Electronic City Phase 1, Bengaluru, 560100', locality: 'Electronic City', pincode: '560100' },
+  { id: 'bgl-3', mainText: '27th Cross Road, 6th Block', secondaryText: 'Jayanagar, Bengaluru', fullAddress: '27th Cross Road, Jayanagar 6th Block, Bengaluru, 560082', locality: 'Jayanagar', pincode: '560082' },
+  { id: 'bgl-4', mainText: '11th Main Road, 4th Block', secondaryText: 'Jayanagar, Bengaluru', fullAddress: '11th Main Road, 4th Block, Jayanagar, Bengaluru, 560011', locality: 'Jayanagar', pincode: '560011' },
+  { id: 'bgl-5', mainText: '100 Feet Road', secondaryText: 'Indiranagar, Bengaluru', fullAddress: '100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru, 560038', locality: 'Indiranagar', pincode: '560038' },
+  { id: 'bgl-6', mainText: '12th Main Road', secondaryText: 'HAL 2nd Stage, Indiranagar, Bengaluru', fullAddress: '12th Main Road, Indiranagar, Bengaluru, 560038', locality: 'Indiranagar', pincode: '560038' },
+  { id: 'bgl-7', mainText: '80 Feet Road, 4th Block', secondaryText: 'Koramangala, Bengaluru', fullAddress: '80 Feet Road, 4th Block, Koramangala, Bengaluru, 560034', locality: 'Koramangala', pincode: '560034' },
+  { id: 'bgl-8', mainText: '27th Main Road, Sector 1', secondaryText: 'HSR Layout, Bengaluru', fullAddress: '27th Main Road, Sector 1, HSR Layout, Bengaluru, 560102', locality: 'HSR Layout', pincode: '560102' },
+  { id: 'bgl-9', mainText: 'Sampige Road, 7th Cross', secondaryText: 'Malleshwaram, Bengaluru', fullAddress: 'Sampige Road, 7th Cross, Malleshwaram, Bengaluru, 560003', locality: 'Malleshwaram', pincode: '560003' },
+  { id: 'bgl-10', mainText: 'Whitefield Main Road', secondaryText: 'Near ITPL, Whitefield, Bengaluru', fullAddress: 'Whitefield Main Road, Pattandur Agrahara, Whitefield, Bengaluru, 560066', locality: 'Whitefield', pincode: '560066' },
+  { id: 'bgl-11', mainText: '24th Main Road, Phase 2', secondaryText: 'JP Nagar, Bengaluru', fullAddress: '24th Main Road, Phase 2, JP Nagar, Bengaluru, 560078', locality: 'JP Nagar', pincode: '560078' },
+  { id: 'bgl-12', mainText: 'Dr. Rajkumar Road', secondaryText: 'Rajajinagar, Bengaluru', fullAddress: 'Dr. Rajkumar Road, 2nd Block, Rajajinagar, Bengaluru, 560010', locality: 'Rajajinagar', pincode: '560010' },
+  { id: 'bgl-13', mainText: 'Electronic City Phase 1', secondaryText: 'Hosur Road, Bengaluru', fullAddress: 'Electronic City Phase 1, Bengaluru, 560100', locality: 'Electronic City', pincode: '560100' },
 ];
 
 /**

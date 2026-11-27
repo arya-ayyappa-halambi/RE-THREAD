@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   getLiveDeviceLocation,
   searchAddressPredictions,
+  extractLocalityFromAddress,
   type AddressSuggestion,
 } from '@/shared/lib/geolocation';
 import { MapPin, Navigation, Loader2, Check } from 'lucide-react';
@@ -49,7 +50,8 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
   const handleInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextVal = e.target.value;
     setInputValue(nextVal);
-    onChange(nextVal);
+    const loc = extractLocalityFromAddress(nextVal);
+    onChange(nextVal, loc);
 
     if (nextVal.length >= 2) {
       const results = await searchAddressPredictions(nextVal);
