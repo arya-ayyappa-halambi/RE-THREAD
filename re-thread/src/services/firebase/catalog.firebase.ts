@@ -27,16 +27,27 @@ function countBy<T extends string>(arr: T[]): { value: T; count: number }[] {
 
 export const catalogFirebase: CatalogContract = {
   async search(params: SearchParams): Promise<SearchResult> {
+    const mockResult = await catalogMock.search(params);
     try {
       const col = collection(firestore, 'listings');
       const snap = await getDocs(col);
 
       if (snap.empty) {
-        // Fallback to mock catalog if Firestore collection hasn't been seeded yet
-        return catalogMock.search(params);
+        return mockResult;
       }
 
-      let items = snap.docs.map((d) => d.data() as Listing).filter((l) => l.status === 'live');
+      const firestoreItems = snap.docs
+        .map((d) => d.data() as Listing)
+        .filter((l) => l.status === 'live');
+
+      // Merge Firestore listings with mock catalog (Firestore listings take priority)
+      const mergedMap = new Map<string, Listing>();
+      firestoreItems.forEach((item) => mergedMap.set(item.id, item));
+      mockResult.items.forEach((item) => {
+        if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
+      });
+
+      let items = Array.from(mergedMap.values());
 
       if (params.q) {
         const queryStr = params.q.toLowerCase().trim();
@@ -70,8 +81,8 @@ export const catalogFirebase: CatalogContract = {
         if (sort === 'price-asc') return a.price - b.price;
         if (sort === 'price-desc') return b.price - a.price;
         if (sort === 'popularity') return b.popularity - a.popularity;
-        const isANew = Date.now() - new Date(a.createdAt).getTime() < 86400000 ? 40 : 0;
-        const isBNew = Date.now() - new Date(b.createdAt).getTime() < 86400000 ? 40 : 0;
+        const isANew = Date.now() - new Date(a.createdAt).getTime() < 86400000 ? 50 : 0;
+        const isBNew = Date.now() - new Date(b.createdAt).getTime() < 86400000 ? 50 : 0;
         return (b.popularity + isBNew) - (a.popularity + isANew);
       });
 
@@ -90,7 +101,7 @@ export const catalogFirebase: CatalogContract = {
         },
       };
     } catch {
-      return catalogMock.search(params);
+      return mockResult;
     }
   },
 
@@ -120,30 +131,62 @@ export const catalogFirebase: CatalogContract = {
   },
 
   async homeFeeds(): Promise<HomeFeeds> {
+    const mockFeeds = await catalogMock.homeFeeds();
     try {
       const col = collection(firestore, 'listings');
       const snap = await getDocs(col);
+
       if (snap.empty) {
-        return catalogMock.homeFeeds();
+        return mockFeeds;
       }
-      const listings = snap.docs
+
+      const firestoreListings = snap.docs
         .map((d) => d.data() as Listing)
         .filter((l) => l.status === 'live');
 
+      // Seamlessly merge uploaded seller products at the very top of feeds!
+      const mergedListings = [
+        ...firestoreListings,
+        ...mockFeeds.freshFromSellers.filter((m) => !firestoreListings.some((f) => f.id === m.id)),
+      ];
+
       return {
-        freshFromSellers: [...listings].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8),
-        forYou: listings.slice(0, 6),
-        trending: [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
-        rentSpotlight: listings.filter((l) => l.kind === 'rent').slice(0, 6),
-        bundles: await catalogMock.getBundles(),
+        freshFromSellers: mergedListings.slice(0, 12),
+        forYou: mergedListings.slice(0, 8),
+        trending: [...mergedListings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
+        rentSpotlight: mergedListings.filter((l) => l.kind === 'rent').slice(0, 8),
+        bundles: mockFeeds.bundles,
       };
     } catch {
-      return catalogMock.homeFeeds();
+      return mockFeeds;
     }
   },
 
   async forYou(activity: ActivitySignals): Promise<Listing[]> {
-    return catalogMock.forYou(activity);
+    const mockForYou = await catalogMock.forYou(activity);
+    try {
+      const col = collection(firestore, 'listings');
+      const snap = await getDocs(col);
+      if (snap.empty) return mockForYou;
+
+      const firestoreListings = snap.docs
+        .map((d) => d.data() as Listing)
+        .filter((l) => l.status === 'live');
+
+      // Match Firestore listings against user signals
+      const matchedFirestore = firestoreListings.filter((l) => {
+        const catMatch = activity.viewedCategories.length === 0 || activity.viewedCategories.includes(l.category);
+        const occMatch = activity.viewedOccasions.length === 0 || l.occasions.some((o) => activity.viewedOccasions.includes(o));
+        return catMatch || occMatch;
+      });
+
+      return [
+        ...matchedFirestore,
+        ...mockForYou.filter((m) => !matchedFirestore.some((f) => f.id === m.id)),
+      ].slice(0, 8);
+    } catch {
+      return mockForYou;
+    }
   },
 
   async similarByImage(file: File): Promise<Listing[]> {

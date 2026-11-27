@@ -4,6 +4,7 @@ import type { Listing, Bundle, SellerProfile, User } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
 import { generateId, generateCode } from '@/shared/lib/id';
+import { useAuthStore } from '@/stores/auth.store';
 
 const DRAFT_KEY = 'seller_draft';
 
@@ -16,7 +17,8 @@ export const sellingMock: SellingContract = {
 
   async createListing(data: ListingDraftData): Promise<Listing> {
     await simulateLatency();
-    const session = db.get<string>('session');
+    const authUser = useAuthStore.getState().user;
+    const session = db.get<string>('session') || authUser?.id;
     if (!session) throw new AppError('not-authenticated', 'Must be signed in to create a listing.');
 
     const sellers = db.get<SellerProfile[]>('sellers') ?? [];
@@ -26,9 +28,9 @@ export const sellingMock: SellingContract = {
       seller = {
         id: `seller-${session}`,
         userId: session,
-        displayName: 'My Store',
+        displayName: authUser?.name ? `${authUser.name}'s Boutique` : 'My Store',
         type: 'individual',
-        locality: 'Indiranagar',
+        locality: authUser?.locality || 'Basavanagudi',
         city: 'Bengaluru',
         ratingAvg: 5.0,
         ratingCount: 0,

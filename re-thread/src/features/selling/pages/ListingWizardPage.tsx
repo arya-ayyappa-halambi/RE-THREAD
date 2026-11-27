@@ -6,7 +6,6 @@ import type { AiCheckResult } from '@/shared/types';
 import { Button, Badge } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { useAuthStore } from '@/stores/auth.store';
-import { ROUTES } from '@/config/routes';
 import { AiPhotoUploader } from '../components/AiPhotoUploader';
 import { ListingDetailsStep } from '../components/ListingDetailsStep';
 import { ListingPricingStep } from '../components/ListingPricingStep';
@@ -116,8 +115,14 @@ export const ListingWizardPage: React.FC = () => {
         setUser({ ...user, sellerProfileId: created.sellerId });
       }
       localStorage.removeItem(DRAFT_STORAGE_KEY);
-      addToast({ type: 'success', message: 'Listing published! Visible in catalog & unlocked in Seller Dashboard.' });
-      navigate(ROUTES.SELLER_DASHBOARD);
+      addToast({
+        type: 'success',
+        message: `✨ Listing "${created.title}" is now LIVE in the marketplace!`,
+      });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [created] }));
+      }
+      navigate(`/product/${created.id}`);
     } catch (e: unknown) {
       addToast({ type: 'error', message: e instanceof Error ? e.message : 'Could not publish listing.' });
     } finally {

@@ -14,10 +14,8 @@ export const ForYouSection: React.FC = () => {
   const { viewedCategories, viewedBrands, viewedOccasions, searches, consentGiven } = useActivityStore();
   const { user } = useAuthStore();
 
-  useEffect(() => {
-    let active = true;
+  const loadFeed = () => {
     setLoading(true);
-
     const userCategories = user?.interests?.categories ?? [];
     const userOccasions = user?.interests?.occasions ?? [];
 
@@ -31,17 +29,20 @@ export const ForYouSection: React.FC = () => {
 
     catalog.forYou(signals)
       .then((res) => {
-        if (active) setItems(res);
+        setItems(res);
       })
-      .catch(() => {
-        // fallback silent
-      })
+      .catch(() => {})
       .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
+  };
 
+  useEffect(() => {
+    loadFeed();
+    const onInventoryUpdate = () => loadFeed();
+    window.addEventListener('rethread:inventory_updated', onInventoryUpdate);
     return () => {
-      active = false;
+      window.removeEventListener('rethread:inventory_updated', onInventoryUpdate);
     };
   }, [viewedCategories, viewedBrands, viewedOccasions, searches, consentGiven, user]);
 
