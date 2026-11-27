@@ -20,19 +20,30 @@ export const NearYouSection: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    catalog.search({ locality: selectedLocality, pageSize: 4 })
-      .then((res) => {
-        if (active) setItems(res.items);
-      })
-      .catch(() => {
-        // silent
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const fetchItems = () => {
+      setLoading(true);
+      catalog.search({ locality: selectedLocality, pageSize: 4 })
+        .then((res) => {
+          if (active) setItems(res.items);
+        })
+        .catch(() => {
+          // silent
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    fetchItems();
+
+    const handleUpdate = () => {
+      fetchItems();
+    };
+
+    window.addEventListener('rethread:inventory_updated', handleUpdate);
     return () => {
       active = false;
+      window.removeEventListener('rethread:inventory_updated', handleUpdate);
     };
   }, [selectedLocality]);
 

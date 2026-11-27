@@ -54,7 +54,7 @@ export const sellingMock: SellingContract = {
     const price = data.price ?? 999;
     const now = new Date().toISOString();
 
-    const newListing: Listing = {
+    const newListing: Listing & { isUserCreated?: boolean } = {
       id: generateId(),
       code: generateCode(),
       sellerId: seller.id,
@@ -72,10 +72,11 @@ export const sellingMock: SellingContract = {
       mrp,
       price,
       status: 'live',
-      images: data.images && data.images.length > 0 ? data.images : ['/mock/kurta.jpg'],
+      images: data.images && data.images.length > 0 ? data.images : ['https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?auto=format&fit=crop&w=700&h=933&q=85'],
       locality: seller.locality,
       occasions: (data.occasions as Listing['occasions']) ?? ['daily'],
-      popularity: 50,
+      popularity: 150,
+      isUserCreated: true,
       measurements: data.measurements ? {
         chest: data.measurements.chest ?? 38,
         waist: data.measurements.waist ?? 32,
@@ -99,9 +100,15 @@ export const sellingMock: SellingContract = {
     };
 
     const listings = db.get<Listing[]>('listings') ?? [];
-    db.set('listings', [newListing, ...listings]);
+    db.set('listings', [newListing as Listing, ...listings]);
     db.remove(DRAFT_KEY);
-    return newListing;
+
+    // Notify all open views that a new product has been published
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [newListing] }));
+    }
+
+    return newListing as Listing;
   },
 
   async updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing> {

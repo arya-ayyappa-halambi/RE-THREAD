@@ -129,13 +129,20 @@ export const catalogMock: CatalogContract = {
 
   async homeFeeds(): Promise<HomeFeeds> {
     await simulateLatency();
-    const listings = (db.get<Listing[]>('listings') ?? []).filter((l) => l.status === 'live');
+    const allLive = (db.get<Listing[]>('listings') ?? []).filter((l) => l.status === 'live');
+    const userUploaded = allLive.filter((l: any) =>
+      Boolean(l.isUserCreated) ||
+      l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
+      (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya', 'seller-rohan', 'seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo-house', 'seller-festive-closet'].includes(l.sellerId) && !l.sellerId.endsWith('-boutique'))
+    );
+    const nonUser = allLive.filter((l) => !userUploaded.some((u) => u.id === l.id));
+    const listings = [...userUploaded, ...nonUser];
     const bundles = db.get<Bundle[]>('bundles') ?? [];
     return {
-      freshFromSellers: listings.slice(0, 8),
-      forYou: listings.slice(0, 6),
+      freshFromSellers: listings.slice(0, 10),
+      forYou: listings.slice(0, 8),
       trending: [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
-      rentSpotlight: listings.filter((l) => l.kind === 'rent').slice(0, 6),
+      rentSpotlight: listings.filter((l) => l.kind === 'rent').slice(0, 8),
       bundles: bundles.slice(0, 6),
     };
   },

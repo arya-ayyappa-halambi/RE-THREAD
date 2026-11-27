@@ -3,7 +3,7 @@ import { seedAll } from './seed';
 import { autoInjectRefreshDrop } from '../catalog/inventoryEngine';
 
 const NS = 'db';
-const SEEDED_KEY = 'rt:seeded_v6_fresh_catalog_drops';
+const SEEDED_KEY = 'rt:seeded_v7_unique_fashion_drops';
 
 /**
  * LocalStorage-backed in-memory database for mock services.
@@ -46,8 +46,9 @@ export const db = {
       if (preserveUserContent) {
         const currentListings = db.get<any[]>('listings') ?? [];
         savedUserListings = currentListings.filter((l) =>
+          Boolean(l.isUserCreated) ||
           l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
-          (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya'].includes(l.sellerId))
+          (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya', 'seller-rohan', 'seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo-house', 'seller-festive-closet'].includes(l.sellerId) && !l.sellerId.endsWith('-boutique'))
         );
         const currentUsers = db.get<any[]>('users') ?? [];
         savedUsers = currentUsers.filter((u) => u.id !== 'user-aarav' && u.id !== 'user-kavya' && u.id !== 'user-admin');
