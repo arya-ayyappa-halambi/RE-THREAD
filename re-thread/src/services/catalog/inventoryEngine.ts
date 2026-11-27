@@ -248,6 +248,48 @@ export function generateRealisticListing(templateIndex?: number): Listing {
 }
 
 /**
+ * Injects 1 unique fresh arrival on app startup / browser refresh,
+ * preserving all real user listings at the absolute top.
+ */
+export function autoInjectRefreshDrop(): Listing | null {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const existing = db.get<Listing[]>('listings') ?? [];
+
+    // Separate real user-uploaded listings
+    const userUploadedListings = existing.filter((l) =>
+      l.images?.some((img) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
+      (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya'].includes(l.sellerId))
+    );
+
+    const catalogListings = existing.filter((l) => !userUploadedListings.some((u) => u.id === l.id));
+
+    // Generate 1 unique fresh drop
+    const freshDrop = generateRealisticListing();
+
+    // Assemble: Real user uploads FIRST, then the new fresh drop, then standard catalog (max 35 items)
+    const updated = [
+      ...userUploadedListings,
+      freshDrop,
+      ...catalogListings.slice(0, 30),
+    ];
+
+    db.set('listings', updated);
+
+    // Sync to Firestore if enabled
+    if (isFirebaseEnabled) {
+      setDoc(doc(firestore, 'listings', freshDrop.id), freshDrop).catch(() => {});
+    }
+
+    return freshDrop;
+  } catch (err) {
+    console.warn('Auto refresh drop notice:', err);
+    return null;
+  }
+}
+
+/**
  * Drops new unique products into the live catalog and synchronizes with Firestore
  */
 export async function dropNewDemoProducts(count = 2): Promise<Listing[]> {

@@ -1,8 +1,9 @@
 import { log } from '@/shared/lib/logger';
 import { seedAll } from './seed';
+import { autoInjectRefreshDrop } from '../catalog/inventoryEngine';
 
 const NS = 'db';
-const SEEDED_KEY = 'rt:seeded_v5_role_profiles';
+const SEEDED_KEY = 'rt:seeded_v6_fresh_catalog_drops';
 
 /**
  * LocalStorage-backed in-memory database for mock services.
@@ -36,16 +37,46 @@ export const db = {
     }
   },
 
-  reset(): void {
+  reset(preserveUserContent = true): void {
     try {
+      let savedUserListings: any[] = [];
+      let savedUsers: any[] = [];
+      let savedSession: any = null;
+
+      if (preserveUserContent) {
+        const currentListings = db.get<any[]>('listings') ?? [];
+        savedUserListings = currentListings.filter((l) =>
+          l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
+          (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya'].includes(l.sellerId))
+        );
+        const currentUsers = db.get<any[]>('users') ?? [];
+        savedUsers = currentUsers.filter((u) => u.id !== 'user-aarav' && u.id !== 'user-kavya' && u.id !== 'user-admin');
+        savedSession = db.get('session');
+      }
+
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (k?.startsWith('rt:')) keysToRemove.push(k);
       }
       keysToRemove.forEach((k) => localStorage.removeItem(k));
-      log.info(NS, 'db reset, re-seeding');
+      log.info(NS, 'db reset, re-seeding with updated catalog');
       seedAll();
+
+      if (preserveUserContent) {
+        if (savedUserListings.length > 0) {
+          const freshListings = db.get<any[]>('listings') ?? [];
+          db.set('listings', [...savedUserListings, ...freshListings]);
+        }
+        if (savedUsers.length > 0) {
+          const freshUsers = db.get<any[]>('users') ?? [];
+          db.set('users', [...savedUsers, ...freshUsers]);
+        }
+        if (savedSession) {
+          db.set('session', savedSession);
+        }
+      }
+
       localStorage.setItem(SEEDED_KEY, 'true');
     } catch (err) {
       log.error(NS, 'reset failed', err);
@@ -64,8 +95,15 @@ export const db = {
 export function initDb(): void {
   if (!db.isSeeded()) {
     log.info(NS, 'New seed version detected – re-seeding database');
-    db.reset();
+    db.reset(true);
   } else {
     log.debug(NS, 'Database already seeded');
+  }
+
+  // On every browser boot / refresh: inject 1 unique fresh arrival at the top for demo dynamism
+  try {
+    autoInjectRefreshDrop();
+  } catch (err) {
+    log.warn(NS, 'Refresh drop generation warning', err);
   }
 }
