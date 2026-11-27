@@ -38,26 +38,12 @@ export const AuthPage: React.FC = () => {
     try {
       const user = await auth.signInWithGoogle();
       setUser(user);
-      if (!user.interests?.categories?.length) {
-        setFullName(user.name);
-        setEmail(user.email);
-        setStep('onboarding');
-      } else {
-        navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
+      navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+        return;
       }
-    } catch {
-      const fallback: User = {
-        id: 'google-user-' + generateId().slice(0, 6),
-        name: 'Arya (Google Account)',
-        email: 'arya@gmail.com',
-        locality: 'Basavanagudi',
-        role: 'user',
-        twoFactorEnabled: false,
-        interests: { occasions: ['brunch', 'festive'], categories: ['men'] },
-        createdAt: new Date().toISOString(),
-      };
-      setUser(fallback);
-      navigate(ROUTES.USER_HOME);
+      console.warn('Google sign-in error:', err);
     }
   };
 

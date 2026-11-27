@@ -53,21 +53,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onOpenChange(false);
       onSuccess?.();
       navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
-    } catch {
-      const googleUser: User = {
-        id: 'google-user-' + generateId().slice(0, 6),
-        name: 'Arya (Google Account)',
-        email: 'arya@gmail.com',
-        locality: 'Basavanagudi',
-        role: 'user',
-        twoFactorEnabled: false,
-        interests: { occasions: ['brunch', 'festive'], categories: ['men'] },
-        createdAt: new Date().toISOString(),
-      };
-      setUser(googleUser);
-      onOpenChange(false);
-      onSuccess?.();
-      navigate(ROUTES.USER_HOME);
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      console.warn('Google sign-in error:', err);
     }
   };
 

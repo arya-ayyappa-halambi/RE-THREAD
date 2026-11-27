@@ -20,6 +20,7 @@ import { authMock } from '../mock/auth.mock';
 export const authFirebase: AuthContract = {
   async signInWithGoogle(): Promise<User> {
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     const cred = await signInWithPopup(auth, provider);
     const fbUser = cred.user;
 
@@ -32,12 +33,13 @@ export const authFirebase: AuthContract = {
 
     const newUser: User = {
       id: fbUser.uid,
-      name: fbUser.displayName || 'Fashion Collector',
+      name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Member',
       email: fbUser.email || '',
+      avatarUrl: fbUser.photoURL || undefined,
       role: 'user',
       status: 'active',
       twoFactorEnabled: false,
-      interests: { occasions: ['daily', 'brunch'], categories: ['unisex'] },
+      interests: { occasions: ['daily', 'festive'], categories: ['men', 'women'] },
       createdAt: new Date().toISOString(),
     };
 
