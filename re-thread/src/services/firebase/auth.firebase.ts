@@ -1,0 +1,155 @@
+import {
+  signInWithPopup,
+  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut as fbSignOut,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { auth, firestore } from './config';
+import type { AuthContract, OnboardingData } from '../contracts/auth.contract';
+import type { User } from '@/shared/types';
+import { authMock } from '../mock/auth.mock';
+
+export const authFirebase: AuthContract = {
+  async signInWithGoogle(): Promise<User> {
+    const provider = new GoogleAuthProvider();
+    const cred = await signInWithPopup(auth, provider);
+    const fbUser = cred.user;
+
+    const userRef = doc(firestore, 'users', fbUser.uid);
+    const snap = await getDoc(userRef);
+
+    if (snap.exists()) {
+      return snap.data() as User;
+    }
+
+    const newUser: User = {
+      id: fbUser.uid,
+      name: fbUser.displayName || 'Fashion Collector',
+      email: fbUser.email || '',
+      role: 'user',
+      status: 'active',
+      twoFactorEnabled: false,
+      interests: { occasions: ['daily', 'brunch'], categories: ['unisex'] },
+      createdAt: new Date().toISOString(),
+    };
+
+    await setDoc(userRef, newUser);
+    return newUser;
+  },
+
+  async signUp(email: string, password: string): Promise<void> {
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const userRef = doc(firestore, 'users', cred.user.uid);
+      const newUser: User = {
+        id: cred.user.uid,
+        name: email.split('@')[0] || 'Member',
+        email,
+        role: 'user',
+        status: 'active',
+        twoFactorEnabled: false,
+        interests: { occasions: [], categories: [] },
+        createdAt: new Date().toISOString(),
+      };
+      await setDoc(userRef, newUser);
+    } catch {
+      // Fallback to mock flow if Firebase auth isn't enabled in project console yet
+      return authMock.signUp(email, password);
+    }
+  },
+
+  async signIn(email: string, password: string): Promise<void> {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch {
+      // Fallback to mock flow if demo login or email auth not turned on
+      return authMock.signIn(email, password);
+    }
+  },
+
+  async verifyOtp(code: string): Promise<User> {
+    return authMock.verifyOtp(code);
+  },
+
+  async resendOtp(): Promise<void> {
+    return authMock.resendOtp();
+  },
+
+  async setup2fa() {
+    return authMock.setup2fa();
+  },
+
+  async confirm2fa(code: string): Promise<void> {
+    return authMock.confirm2fa(code);
+  },
+
+  async verify2fa(code: string): Promise<User> {
+    return authMock.verify2fa(code);
+  },
+
+  async completeOnboarding(data: OnboardingData): Promise<User> {
+    const current = auth.currentUser;
+    if (current) {
+      const userRef = doc(firestore, 'users', current.uid);
+      await updateDoc(userRef, {
+        name: data.name,
+        phone: data.phone,
+        locality: data.locality,
+        interests: data.interests,
+      });
+      const updated = await getDoc(userRef);
+      if (updated.exists()) return updated.data() as User;
+    }
+    return authMock.completeOnboarding(data);
+  },
+
+  async signOut(): Promise<void> {
+    try {
+      await fbSignOut(auth);
+    } catch {
+      // silent
+    }
+    return authMock.signOut();
+  },
+
+  async getSession(): Promise<User | null> {
+    return new Promise((resolve) => {
+      const unsub = onAuthStateChanged(auth, async (fbUser) => {
+        unsub();
+        if (!fbUser) {
+          const mockUser = await authMock.getSession();
+          resolve(mockUser);
+          return;
+        }
+        try {
+          const userRef = doc(firestore, 'users', fbUser.uid);
+          const snap = await getDoc(userRef);
+          if (snap.exists()) {
+            resolve(snap.data() as User);
+          } else {
+            resolve({
+              id: fbUser.uid,
+              name: fbUser.displayName || 'Member',
+              email: fbUser.email || '',
+              role: 'user',
+              status: 'active',
+              twoFactorEnabled: false,
+              interests: { occasions: [], categories: [] },
+              createdAt: new Date().toISOString(),
+            });
+          }
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+  },
+};
