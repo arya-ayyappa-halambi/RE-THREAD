@@ -5,12 +5,12 @@ import { getStorage } from 'firebase/storage';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 're-thread-189b2.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 're-thread-189b2',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 're-thread-189b2.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '192218741577',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:192218741577:web:b252dcc00ad88a540d3898',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-N83VSXL0V2',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '',
 };
 
 export const isFirebaseEnabled =
@@ -20,7 +20,10 @@ export const isFirebaseEnabled =
   Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
 export const app = !getApps().length
-  ? initializeApp(firebaseConfig)
+  ? initializeApp(
+      isFirebaseEnabled ? firebaseConfig : { apiKey: 'dummy', projectId: 're-thread' },
+      isFirebaseEnabled ? undefined : 'offline-app'
+    )
   : getApp();
 
 export const auth = getAuth(app);
