@@ -3,7 +3,7 @@ import { seedAll } from './seed';
 import { autoInjectRefreshDrop } from '../catalog/inventoryEngine';
 
 const NS = 'db';
-const SEEDED_KEY = 'rt:seeded_v8_pristine_unique_images';
+const SEEDED_KEY = 'rt:seeded_v9_full_category_rotation';
 
 /**
  * LocalStorage-backed in-memory database for mock services.

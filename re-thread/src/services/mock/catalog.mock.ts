@@ -44,7 +44,33 @@ export const catalogMock: CatalogContract = {
       );
     }
 
-    if (params.category) items = items.filter((l) => l.category === params.category);
+    // Department & Category mapping
+    if (params.category) {
+      const cat = params.category.toLowerCase().trim();
+      if (cat === 'women') {
+        items = items.filter((l) => l.category === 'women' || l.category === 'unisex');
+      } else if (cat === 'men') {
+        items = items.filter((l) => l.category === 'men' || l.category === 'unisex');
+      } else if (cat === 'unisex') {
+        items = items.filter((l) => l.category === 'unisex');
+      } else if (cat === 'festive' || cat === 'ethnic') {
+        items = items.filter((l) =>
+          ['saree', 'kurta', 'lehenga', 'sherwani'].includes(l.type) ||
+          l.occasions.some((o) => ['festive', 'wedding'].includes(o)) ||
+          l.tags.some((t) => ['ethnic', 'festive', 'saree', 'kurta', 'lehenga', 'sherwani', 'handloom'].includes(t.toLowerCase()))
+        );
+      } else if (cat === 'tops') {
+        items = items.filter((l) => ['shirt', 'tshirt', 'top', 'sweater', 'kurta'].includes(l.type));
+      } else if (cat === 'bottoms') {
+        items = items.filter((l) => ['jeans', 'trousers', 'shorts', 'skirt'].includes(l.type));
+      } else if (cat === 'outerwear') {
+        items = items.filter((l) => ['jacket', 'tuxedo', 'suit'].includes(l.type));
+      } else if (cat === 'shoes-bags' || cat === 'shoes' || cat === 'bags') {
+        items = items.filter((l) => ['shoes', 'bag', 'accessory'].includes(l.type));
+      } else {
+        items = items.filter((l) => l.category === params.category || l.tags.includes(cat));
+      }
+    }
     if (params.type && params.type.length > 0) items = items.filter((l) => params.type!.includes(l.type));
     if (params.brand && params.brand.length > 0) items = items.filter((l) => params.brand!.includes(l.brand));
     if (params.size && params.size.length > 0) items = items.filter((l) => params.size!.includes(l.size));
@@ -63,6 +89,19 @@ export const catalogMock: CatalogContract = {
         return seller?.verification.status === 'auto' || seller?.verification.status === 'admin';
       });
     }
+
+    // Strict deduplication by Title and Image to prevent duplicate product cards
+    const seenTitles = new Set<string>();
+    const seenImages = new Set<string>();
+    items = items.filter((l) => {
+      const titleKey = l.title.toLowerCase().trim();
+      const imgKey = l.images?.[0] || '';
+      if (seenTitles.has(titleKey)) return false;
+      if (imgKey && seenImages.has(imgKey)) return false;
+      seenTitles.add(titleKey);
+      if (imgKey) seenImages.add(imgKey);
+      return true;
+    });
 
     // Sorting
     const sort = params.sort ?? 'recommended';

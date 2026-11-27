@@ -647,16 +647,26 @@ export function autoInjectRefreshDrop(): Listing | null {
     // Generate brand-new unique item for this refresh
     const freshDrop = generateRealisticListing();
 
+    // Filter out any existing item with the same title or primary image so NO duplicate can exist
+    const filteredDemoDrops = prunedDemoDrops.filter(
+      (d) => d.title.toLowerCase().trim() !== freshDrop.title.toLowerCase().trim() &&
+             d.images?.[0] !== freshDrop.images?.[0]
+    );
+    const filteredBaseListings = baseSeedListings.filter(
+      (b) => b.title.toLowerCase().trim() !== freshDrop.title.toLowerCase().trim() &&
+             b.images?.[0] !== freshDrop.images?.[0]
+    );
+
     // Assemble final catalog:
     // 1. Real user listings (top priority, never removed)
     // 2. Newly generated fresh drop (immediate arrival on refresh)
     // 3. Up to 2 recent demo drops
-    // 4. Base curated catalog (capped at 16)
+    // 4. Base curated catalog (capped at 24)
     const updated = [
       ...userUploadedListings,
       freshDrop,
-      ...prunedDemoDrops,
-      ...baseSeedListings.slice(0, 16),
+      ...filteredDemoDrops,
+      ...filteredBaseListings.slice(0, 24),
     ];
 
     db.set('listings', updated);
