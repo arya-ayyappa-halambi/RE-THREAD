@@ -1,8 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { aiCheck as aiCheckService } from '@/services';
+import { uploadToCloudinary } from '@/services/cloudinary/upload';
 import type { AiCheckResult } from '@/shared/types';
 import { Badge, Button } from '@/shared/ui';
-import { Camera, AlertTriangle, CheckCircle2, RefreshCw, X, Sparkles, Upload } from 'lucide-react';
+import { Camera, AlertTriangle, CheckCircle2, RefreshCw, X, Sparkles, Upload, Loader2, Cloud } from 'lucide-react';
 
 export interface AiPhotoUploaderProps {
   images: string[];
@@ -28,6 +29,7 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
   onAcknowledge,
 }) => {
   const [checking, setChecking] = useState(false);
+  const [uploadingCdn, setUploadingCdn] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleAddSamplePhotos = async () => {
@@ -40,10 +42,26 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
     const selected = Array.from(e.target.files || []);
     if (selected.length === 0) return;
 
-    const urls = selected.map((file) => URL.createObjectURL(file));
-    const combined = [...images, ...urls].slice(0, 5);
-    onChange(combined);
-    await runAiCheck(combined, selected);
+    setUploadingCdn(true);
+    try {
+      // Upload directly to Cloudinary CDN for permanent image URLs
+      const uploadedUrls = await Promise.all(
+        selected.map(async (file) => {
+          try {
+            return await uploadToCloudinary(file);
+          } catch (err) {
+            console.warn('Cloudinary upload warning, falling back to local preview:', err);
+            return URL.createObjectURL(file);
+          }
+        })
+      );
+
+      const combined = [...images, ...uploadedUrls].slice(0, 5);
+      onChange(combined);
+      await runAiCheck(combined, selected);
+    } finally {
+      setUploadingCdn(false);
+    }
   };
 
   const handleRemovePhoto = (idx: number) => {
@@ -89,7 +107,20 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
             Clear front, back, and care label photos help our AI verify authentic condition.
           </p>
         </div>
-        <span className="text-xs font-mono text-muted">{images.length}/5 uploaded</span>
+        <div className="flex items-center gap-2">
+          {uploadingCdn ? (
+            <span className="text-[10px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded flex items-center gap-1 border border-purple-200">
+              <Loader2 className="w-3 h-3 animate-spin text-purple-600" />
+              Uploading to Cloudinary...
+            </span>
+          ) : (
+            <span className="text-[10px] font-mono text-blue-700 bg-blue-50 px-2 py-0.5 rounded flex items-center gap-1 border border-blue-200">
+              <Cloud className="w-3 h-3 text-blue-600" />
+              Cloudinary CDN
+            </span>
+          )}
+          <span className="text-xs font-mono text-muted">{images.length}/5 uploaded</span>
+        </div>
       </div>
 
       {/* Photo Grid */}
