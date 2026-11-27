@@ -20,4 +20,5 @@ export * from './Timeline';
 export * from './Accordion';
 export * from './ImageWithFallback';
 export * from './AsyncBoundary';
+export * from './AddressAutocompleteInput';
 

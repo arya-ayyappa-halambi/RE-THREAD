@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Button, Input, Select, Chip } from '@/shared/ui';
+import { Button, Input, Select, Chip, AddressAutocompleteInput } from '@/shared/ui';
 import type { Category, Occasion } from '@/shared/types';
 
 export interface OnboardingData {
   name: string;
   phone: string;
   locality: string;
+  addressLine?: string;
+  pincode?: string;
   categories: Category[];
   occasions: Occasion[];
 }
@@ -20,8 +22,10 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [locality, setLocality] = useState('Indiranagar');
-  const [selectedCats, setSelectedCats] = useState<Category[]>(['women']);
+  const [locality, setLocality] = useState('Basavanagudi');
+  const [addressLine, setAddressLine] = useState('');
+  const [pincode, setPincode] = useState('560004');
+  const [selectedCats, setSelectedCats] = useState<Category[]>(['men']);
   const [selectedOccasions, setSelectedOccasions] = useState<Occasion[]>(['brunch', 'festive']);
   const [error, setError] = useState('');
 
@@ -78,9 +82,24 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
       name,
       phone,
       locality,
+      addressLine,
+      pincode,
       categories: selectedCats,
       occasions: selectedOccasions,
     });
+  };
+
+  const handleAddressSelect = (addr: string, loc?: string, pin?: string) => {
+    setAddressLine(addr);
+    if (loc) {
+      const match = localityOptions.find(
+        (o) => o.value.toLowerCase() === loc.toLowerCase() || loc.toLowerCase().includes(o.value.toLowerCase())
+      );
+      if (match) {
+        setLocality(match.value);
+      }
+    }
+    if (pin) setPincode(pin);
   };
 
   return (
@@ -99,10 +118,18 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
         <Input
           label="Full Name"
           required
-          placeholder="e.g. Ananya Rao"
+          placeholder="e.g. Arya Patel"
           value={name}
           onChange={(e) => setName(e.target.value)}
           data-testid="onboarding-name-input"
+        />
+
+        {/* Live Location & Address Autocomplete */}
+        <AddressAutocompleteInput
+          label="Living / Delivery Address"
+          value={addressLine}
+          onChange={handleAddressSelect}
+          placeholder="Type building, street or detect GPS location..."
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

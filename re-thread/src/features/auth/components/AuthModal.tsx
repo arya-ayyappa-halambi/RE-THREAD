@@ -10,6 +10,7 @@ import { useActivityStore } from '@/stores/activity.store';
 import { ROUTES } from '@/config/routes';
 import type { User } from '@/shared/types';
 import { generateId } from '@/shared/lib/id';
+import { auth, db } from '@/services';
 
 export interface AuthModalProps {
   open: boolean;
@@ -26,7 +27,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { setUser } = useAuthStore();
-  const { track } = useActivityStore();
+  const { track, clearActivity, setConsent } = useActivityStore();
 
   const [step, setStep] = useState<AuthWizardStep>('credentials');
   const [email, setEmail] = useState('');
@@ -45,21 +46,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleGoogleSignIn = () => {
-    const googleUser: User = {
-      id: 'google-user-' + generateId().slice(0, 6),
-      name: 'Google Demo User',
-      email: 'demo.user@gmail.com',
-      locality: 'Indiranagar',
-      role: 'user',
-      twoFactorEnabled: false,
-      interests: { occasions: ['brunch', 'festive'], categories: ['women'] },
-      createdAt: new Date().toISOString(),
-    };
-    setUser(googleUser);
-    onOpenChange(false);
-    onSuccess?.();
-    navigate(ROUTES.USER_HOME);
+  const handleGoogleSignIn = async () => {
+    try {
+      const user = await auth.signInWithGoogle();
+      setUser(user);
+      onOpenChange(false);
+      onSuccess?.();
+      navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
+    } catch {
+      const googleUser: User = {
+        id: 'google-user-' + generateId().slice(0, 6),
+        name: 'Arya (Google Account)',
+        email: 'arya@gmail.com',
+        locality: 'Basavanagudi',
+        role: 'user',
+        twoFactorEnabled: false,
+        interests: { occasions: ['brunch', 'festive'], categories: ['men'] },
+        createdAt: new Date().toISOString(),
+      };
+      setUser(googleUser);
+      onOpenChange(false);
+      onSuccess?.();
+      navigate(ROUTES.USER_HOME);
+    }
   };
 
   const handleEmailSubmitted = (submittedEmail: string, mode: 'login' | 'signup') => {
@@ -87,19 +96,46 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const handleOnboardingComplete = (data: OnboardingData) => {
+    const assignedName = data.name.trim() || 'Member';
+    const primaryCategory = data.categories[0] || 'men';
+
     const newUser: User = {
       id: generateId(),
-      name: data.name,
-      email,
+      name: assignedName,
+      email: email || `${assignedName.toLowerCase().replace(/\s+/g, '')}@example.com`,
       phone: data.phone,
-      locality: data.locality,
+      locality: data.locality || 'Basavanagudi',
+      address: data.addressLine
+        ? {
+            line1: data.addressLine,
+            locality: data.locality || 'Basavanagudi',
+            city: 'Bengaluru',
+            pincode: data.pincode || '560004',
+            isDefault: true,
+          }
+        : undefined,
+      sizing: {
+        topSize: primaryCategory === 'women' ? 'S' : 'M',
+        bottomSize: primaryCategory === 'women' ? '28' : '32',
+        ethnicSize: primaryCategory === 'women' ? '36' : '40',
+        shoeSize: 'UK 9',
+      },
+      ecoImpact: {
+        co2SavedKg: 14.2,
+        waterSavedLiters: 5200,
+        garmentsRehomed: 1,
+      },
       role: 'user',
       twoFactorEnabled,
       interests: { occasions: data.occasions, categories: data.categories },
       createdAt: new Date().toISOString(),
     };
 
-    // Seed activity tracking signals
+    const existingUsers = db.get<User[]>('users') ?? [];
+    db.set('users', [newUser, ...existingUsers.filter((u) => u.id !== newUser.id)]);
+
+    clearActivity();
+    setConsent(true);
     data.occasions.forEach((occ) => track({ type: 'view_occasion', value: occ }));
     data.categories.forEach((cat) => track({ type: 'view_category', value: cat }));
 
