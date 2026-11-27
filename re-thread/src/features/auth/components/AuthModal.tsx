@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { doc, setDoc } from 'firebase/firestore';
 import { Modal } from '@/shared/ui';
 import { AuthStepCredentials } from './AuthStepCredentials';
 import { AuthStepOtp } from './AuthStepOtp';
@@ -11,6 +12,7 @@ import { ROUTES } from '@/config/routes';
 import type { User } from '@/shared/types';
 import { generateId } from '@/shared/lib/id';
 import { auth, db } from '@/services';
+import { firestore, isFirebaseEnabled } from '@/services/firebase/config';
 
 export interface AuthModalProps {
   open: boolean;
@@ -26,12 +28,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
 }) => {
   const navigate = useNavigate();
-  const { setUser } = useAuthStore();
+  const { user: currentAuthUser, setUser } = useAuthStore();
   const { track, clearActivity, setConsent } = useActivityStore();
 
   const [step, setStep] = useState<AuthWizardStep>('credentials');
   const [email, setEmail] = useState('');
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
 
   const handleDemoLogin = (demoUser: User) => {
     setUser(demoUser);
@@ -50,6 +53,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const user = await auth.signInWithGoogle();
       setUser(user);
+      setFirebaseUid(user.id);
       setEmail(user.email);
       setStep('onboarding');
     } catch (err: any) {
@@ -83,14 +87,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setStep('onboarding');
   };
 
-  const handleOnboardingComplete = (data: OnboardingData) => {
-    const assignedName = data.name.trim() || 'Member';
+  const handleOnboardingComplete = async (data: OnboardingData) => {
+    const assignedName = data.name.trim() || currentAuthUser?.name || 'Member';
     const primaryCategory = data.categories[0] || 'men';
+    const resolvedId = firebaseUid || currentAuthUser?.id || generateId();
+    const resolvedEmail = email || currentAuthUser?.email || `${assignedName.toLowerCase().replace(/\s+/g, '')}@example.com`;
 
     const newUser: User = {
-      id: generateId(),
+      id: resolvedId,
       name: assignedName,
-      email: email || `${assignedName.toLowerCase().replace(/\s+/g, '')}@example.com`,
+      email: resolvedEmail,
       phone: data.phone,
       locality: data.locality || 'Basavanagudi',
       address: data.addressLine
@@ -113,14 +119,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         waterSavedLiters: 5200,
         garmentsRehomed: 1,
       },
-      role: 'user',
+      role: currentAuthUser?.role || 'user',
       twoFactorEnabled,
       interests: { occasions: data.occasions, categories: data.categories },
-      createdAt: new Date().toISOString(),
+      createdAt: currentAuthUser?.createdAt || new Date().toISOString(),
     };
 
     const existingUsers = db.get<User[]>('users') ?? [];
     db.set('users', [newUser, ...existingUsers.filter((u) => u.id !== newUser.id)]);
+
+    if (isFirebaseEnabled) {
+      try {
+        const userRef = doc(firestore, 'users', newUser.id);
+        await setDoc(userRef, newUser, { merge: true });
+        console.log('User synced to Firestore collection "users":', newUser.id);
+      } catch (err) {
+        console.warn('Firestore user save notice:', err);
+      }
+    }
 
     clearActivity();
     setConsent(true);

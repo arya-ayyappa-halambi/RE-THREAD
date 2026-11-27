@@ -10,7 +10,6 @@ import {
   doc,
   getDoc,
   setDoc,
-  updateDoc,
 } from 'firebase/firestore';
 import { auth, firestore } from './config';
 import type { AuthContract, OnboardingData } from '../contracts/auth.contract';
@@ -24,14 +23,7 @@ export const authFirebase: AuthContract = {
     const cred = await signInWithPopup(auth, provider);
     const fbUser = cred.user;
 
-    const userRef = doc(firestore, 'users', fbUser.uid);
-    const snap = await getDoc(userRef);
-
-    if (snap.exists()) {
-      return snap.data() as User;
-    }
-
-    const newUser: User = {
+    const initialUser: User = {
       id: fbUser.uid,
       name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Member',
       email: fbUser.email || '',
@@ -43,8 +35,20 @@ export const authFirebase: AuthContract = {
       createdAt: new Date().toISOString(),
     };
 
-    await setDoc(userRef, newUser);
-    return newUser;
+    try {
+      const userRef = doc(firestore, 'users', fbUser.uid);
+      const snap = await getDoc(userRef);
+
+      if (snap.exists()) {
+        return snap.data() as User;
+      }
+
+      await setDoc(userRef, initialUser, { merge: true });
+    } catch (err) {
+      console.warn('Firestore write/read skipped (database may be pending creation):', err);
+    }
+
+    return initialUser;
   },
 
   async signUp(email: string, password: string): Promise<void> {
@@ -100,15 +104,23 @@ export const authFirebase: AuthContract = {
   async completeOnboarding(data: OnboardingData): Promise<User> {
     const current = auth.currentUser;
     if (current) {
-      const userRef = doc(firestore, 'users', current.uid);
-      await updateDoc(userRef, {
-        name: data.name,
-        phone: data.phone,
-        locality: data.locality,
-        interests: data.interests,
-      });
-      const updated = await getDoc(userRef);
-      if (updated.exists()) return updated.data() as User;
+      try {
+        const userRef = doc(firestore, 'users', current.uid);
+        await setDoc(
+          userRef,
+          {
+            name: data.name,
+            phone: data.phone,
+            locality: data.locality,
+            interests: data.interests,
+          },
+          { merge: true }
+        );
+        const updated = await getDoc(userRef);
+        if (updated.exists()) return updated.data() as User;
+      } catch (err) {
+        console.warn('Firestore completeOnboarding notice:', err);
+      }
     }
     return authMock.completeOnboarding(data);
   },

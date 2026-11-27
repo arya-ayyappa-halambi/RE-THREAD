@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { doc, setDoc } from 'firebase/firestore';
 import { AuthStepCredentials } from '../components/AuthStepCredentials';
 import { AuthStepOtp } from '../components/AuthStepOtp';
 import { AuthStepTwoFactor } from '../components/AuthStepTwoFactor';
@@ -11,11 +12,12 @@ import { ROUTES } from '@/config/routes';
 import type { User } from '@/shared/types';
 import { generateId } from '@/shared/lib/id';
 import { auth, db } from '@/services';
+import { firestore, isFirebaseEnabled } from '@/services/firebase/config';
 import type { AuthWizardStep } from '../components/AuthModal';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
-  const { setUser } = useAuthStore();
+  const { user: currentAuthUser, setUser } = useAuthStore();
   const { track, clearActivity, setConsent } = useActivityStore();
   const { addToast } = useUIStore();
 
@@ -24,6 +26,7 @@ export const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [isSellerAccount, setIsSellerAccount] = useState(false);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
 
   const handleDemoLogin = (demoUser: User) => {
     setUser(demoUser);
@@ -40,6 +43,7 @@ export const AuthPage: React.FC = () => {
     try {
       const user = await auth.signInWithGoogle();
       setUser(user);
+      setFirebaseUid(user.id);
       setEmail(user.email);
       setFullName(user.name);
       setStep('onboarding');
@@ -86,14 +90,16 @@ export const AuthPage: React.FC = () => {
     setStep('onboarding');
   };
 
-  const handleOnboardingComplete = (data: OnboardingData) => {
-    const assignedName = data.name.trim() || fullName || 'Member';
+  const handleOnboardingComplete = async (data: OnboardingData) => {
+    const assignedName = data.name.trim() || fullName || currentAuthUser?.name || 'Member';
     const primaryCategory = data.categories[0] || 'men';
+    const resolvedId = firebaseUid || currentAuthUser?.id || generateId();
+    const resolvedEmail = email || currentAuthUser?.email || `${assignedName.toLowerCase().replace(/\s+/g, '')}@example.com`;
 
     const newUser: User = {
-      id: generateId(),
+      id: resolvedId,
       name: assignedName,
-      email: email || `${assignedName.toLowerCase().replace(/\s+/g, '')}@example.com`,
+      email: resolvedEmail,
       phone: data.phone,
       locality: data.locality || 'Basavanagudi',
       address: data.addressLine
@@ -116,16 +122,27 @@ export const AuthPage: React.FC = () => {
         waterSavedLiters: 5200,
         garmentsRehomed: 1,
       },
-      role: 'user',
+      role: currentAuthUser?.role || 'user',
       sellerProfileId: isSellerAccount ? `seller-${generateId().slice(0, 6)}` : undefined,
       twoFactorEnabled,
       interests: { occasions: data.occasions, categories: data.categories },
-      createdAt: new Date().toISOString(),
+      createdAt: currentAuthUser?.createdAt || new Date().toISOString(),
     };
 
-    // Save to users database
+    // Save to users local database
     const existingUsers = db.get<User[]>('users') ?? [];
     db.set('users', [newUser, ...existingUsers.filter((u) => u.id !== newUser.id)]);
+
+    // Save directly to Firebase Firestore if enabled
+    if (isFirebaseEnabled) {
+      try {
+        const userRef = doc(firestore, 'users', newUser.id);
+        await setDoc(userRef, newUser, { merge: true });
+        console.log('User synced to Firestore collection "users":', newUser.id);
+      } catch (err) {
+        console.warn('Firestore user save notice (create database in Firebase console if pending):', err);
+      }
+    }
 
     clearActivity();
     setConsent(true);
@@ -133,6 +150,10 @@ export const AuthPage: React.FC = () => {
     data.categories.forEach((cat) => track({ type: 'view_category', value: cat }));
 
     setUser(newUser);
+    addToast({
+      type: 'success',
+      message: `Welcome to RE-Thread, ${assignedName}! Your profile and preferences have been saved.`,
+    });
     navigate(isSellerAccount ? ROUTES.SELLER_DASHBOARD : ROUTES.USER_HOME);
   };
 
