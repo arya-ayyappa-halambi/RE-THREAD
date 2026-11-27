@@ -6,9 +6,11 @@ import { Button, Badge, Skeleton, EmptyState } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
-import { AlertTriangle, Check, Trash2, Tag } from 'lucide-react';
+import { AlertTriangle, Check, Trash2, Tag, Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export const AdminListingsPage: React.FC = () => {
+  const navigate = useNavigate();
   const { addToast } = useUIStore();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,14 +63,25 @@ export const AdminListingsPage: React.FC = () => {
           Grievances
         </Link>
       </div>
-      <div className="pb-4 border-b border-line flex items-center justify-between">
+      <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Catalog Audit</span>
           <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">AI-Flagged Listings</h1>
         </div>
-        <Badge variant={listings.length > 0 ? 'danger' : 'ok'} size="sm">
-          {listings.length} Flagged
-        </Badge>
+        <div className="flex items-center gap-3">
+          <Badge variant={listings.length > 0 ? 'danger' : 'ok'} size="sm">
+            {listings.length} Flagged
+          </Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(ROUTES.SELL)}
+            className="uppercase tracking-wider text-xs flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Garment</span>
+          </Button>
+        </div>
       </div>
 
       {loading ? (

@@ -71,9 +71,11 @@ export const catalogMock: CatalogContract = {
       if (sort === 'price-asc') return a.price - b.price;
       if (sort === 'price-desc') return b.price - a.price;
       if (sort === 'popularity') return b.popularity - a.popularity;
-      // Recommended: popularity boosted by 1.3x if seller is verified
-      const aBoost = (sellerMap.get(a.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * a.popularity;
-      const bBoost = (sellerMap.get(b.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * b.popularity;
+      // Recommended: popularity boosted by 1.3x if seller is verified, with freshness bonus
+      const isANew = Date.now() - new Date(a.createdAt).getTime() < 86400000 ? 40 : 0;
+      const isBNew = Date.now() - new Date(b.createdAt).getTime() < 86400000 ? 40 : 0;
+      const aBoost = (sellerMap.get(a.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * a.popularity + isANew;
+      const bBoost = (sellerMap.get(b.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * b.popularity + isBNew;
       return bBoost - aBoost;
     });
 
@@ -144,8 +146,9 @@ export const catalogMock: CatalogContract = {
     const hasCategory = activity.viewedCategories.length > 0;
     const hasBrand = activity.viewedBrands.length > 0;
     const hasOccasion = activity.viewedOccasions.length > 0;
+    const hasSize = Boolean(activity.preferredSize);
 
-    if (!hasCategory && !hasBrand && !hasOccasion) {
+    if (!hasCategory && !hasBrand && !hasOccasion && !hasSize) {
       return [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8);
     }
 
@@ -153,15 +156,22 @@ export const catalogMock: CatalogContract = {
       (l) =>
         (hasCategory && activity.viewedCategories.includes(l.category)) ||
         (hasBrand && activity.viewedBrands.includes(l.brand)) ||
-        (hasOccasion && l.occasions.some((o) => activity.viewedOccasions.includes(o)))
+        (hasOccasion && l.occasions.some((o) => activity.viewedOccasions.includes(o))) ||
+        (hasSize && l.size === activity.preferredSize)
     );
 
     if (matched.length > 0) {
       const topCat = activity.viewedCategories[0];
       const topBrand = activity.viewedBrands[0];
       matched.sort((a, b) => {
-        const aScore = (a.category === topCat ? 2 : 0) + (a.brand === topBrand ? 3 : 0);
-        const bScore = (b.category === topCat ? 2 : 0) + (b.brand === topBrand ? 3 : 0);
+        const aScore =
+          (a.category === topCat ? 4 : 0) +
+          (a.brand === topBrand ? 3 : 0) +
+          (activity.preferredSize && a.size === activity.preferredSize ? 3 : 0);
+        const bScore =
+          (b.category === topCat ? 4 : 0) +
+          (b.brand === topBrand ? 3 : 0) +
+          (activity.preferredSize && b.size === activity.preferredSize ? 3 : 0);
         return bScore - aScore;
       });
       return matched.slice(0, 8);

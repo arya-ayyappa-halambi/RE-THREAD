@@ -4,7 +4,8 @@ import { admin as adminService } from '@/services';
 import type { AdminStats } from '@/services/contracts/admin.contract';
 import { Skeleton } from '@/shared/ui';
 import { ROUTES } from '@/config/routes';
-import { CheckSquare, AlertTriangle, MessageSquare, ArrowRight, ShieldCheck, Users } from 'lucide-react';
+import { CheckSquare, AlertTriangle, MessageSquare, ArrowRight, ShieldCheck, Users, Plus } from 'lucide-react';
+import { Button } from '@/shared/ui';
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -86,9 +87,20 @@ export const AdminDashboardPage: React.FC = () => {
         </Link>
       </div>
 
-      <div>
-        <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Platform Governance</span>
-        <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">Admin Operations Lite</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Platform Governance</span>
+          <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">Admin Operations Lite</h1>
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => navigate(ROUTES.SELL)}
+          className="uppercase tracking-wider text-xs flex items-center gap-1.5"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add Garment to Catalog</span>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

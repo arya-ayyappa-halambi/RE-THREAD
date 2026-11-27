@@ -124,13 +124,13 @@ export function switchPersona(personaId: PersonaId) {
   const persona = PERSONAS[personaId];
   if (!persona) return;
 
-  log.info('demo', 'Switching persona', { personaId, user: persona.user });
+  const dbUsers = db.get<User[]>('users') ?? [];
+  const fullUser = persona.user
+    ? dbUsers.find((u) => u.id === persona.user?.id) ?? persona.user
+    : null;
+
+  log.info('demo', 'Switching persona', { personaId, user: fullUser });
   useDemoStore.getState().setPersona(personaId);
-  useAuthStore.getState().setUser(persona.user);
-  if (persona.user) {
-    db.set('session', persona.user.id);
-  } else {
-    db.remove('session');
-  }
+  useAuthStore.getState().setUser(fullUser);
 }
 

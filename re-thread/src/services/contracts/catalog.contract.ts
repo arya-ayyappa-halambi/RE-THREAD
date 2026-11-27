@@ -60,6 +60,7 @@ export interface ActivitySignals {
   viewedBrands: string[];
   viewedOccasions: string[];
   searches: string[];
+  preferredSize?: string;
 }
 
 export interface CatalogContract {

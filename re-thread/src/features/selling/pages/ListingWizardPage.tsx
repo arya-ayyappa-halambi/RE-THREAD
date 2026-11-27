@@ -30,7 +30,7 @@ const DEFAULT_DRAFT: ListingDraftData = {
 export const ListingWizardPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useUIStore();
-  const { user } = useAuthStore();
+  const { user, setUser } = useAuthStore();
   const [step, setStep] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [aiResult, setAiResult] = useState<AiCheckResult | null>(null);
@@ -111,9 +111,12 @@ export const ListingWizardPage: React.FC = () => {
     }
     setPublishing(true);
     try {
-      await sellingService.createListing(formData);
+      const created = await sellingService.createListing(formData);
+      if (user && !user.sellerProfileId) {
+        setUser({ ...user, sellerProfileId: created.sellerId });
+      }
       localStorage.removeItem(DRAFT_STORAGE_KEY);
-      addToast({ type: 'success', message: 'Listing published! Your Seller Dashboard is now unlocked.' });
+      addToast({ type: 'success', message: 'Listing published! Visible in catalog & unlocked in Seller Dashboard.' });
       navigate(ROUTES.SELLER_DASHBOARD);
     } catch (e: unknown) {
       addToast({ type: 'error', message: e instanceof Error ? e.message : 'Could not publish listing.' });

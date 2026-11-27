@@ -18,11 +18,15 @@ export const ForYouSection: React.FC = () => {
     let active = true;
     setLoading(true);
 
+    const userCategories = user?.interests?.categories ?? [];
+    const userOccasions = user?.interests?.occasions ?? [];
+
     const signals = {
-      viewedCategories: consentGiven ? viewedCategories : user?.interests.categories ?? [],
+      viewedCategories: userCategories.length > 0 ? userCategories : (consentGiven ? viewedCategories : []),
       viewedBrands: consentGiven ? viewedBrands : [],
-      viewedOccasions: consentGiven ? viewedOccasions : user?.interests.occasions ?? [],
+      viewedOccasions: userOccasions.length > 0 ? userOccasions : (consentGiven ? viewedOccasions : []),
       searches: consentGiven ? searches : [],
+      preferredSize: user?.sizing?.topSize,
     };
 
     catalog.forYou(signals)
@@ -41,19 +45,26 @@ export const ForYouSection: React.FC = () => {
     };
   }, [viewedCategories, viewedBrands, viewedOccasions, searches, consentGiven, user]);
 
+  const userFirstName = user?.name ? user.name.split(' ')[0] : null;
+  const preferredCategory = user?.interests?.categories?.[0];
+  const sizingNote = user?.sizing?.topSize ? ` · Size ${user.sizing.topSize}` : '';
+
   const getReasonCaption = (item: Listing): string => {
+    if (user?.sizing?.topSize && item.size === user.sizing.topSize) {
+      return `Matches your Size ${user.sizing.topSize}`;
+    }
     if (viewedBrands.includes(item.brand)) {
       return `Because you viewed ${item.brand}`;
+    }
+    if (user?.interests?.categories?.includes(item.category)) {
+      return `Curated for your ${item.category}'s style`;
     }
     if (viewedCategories.includes(item.category)) {
       return `Because you viewed ${item.category}'s`;
     }
-    const matchedOccasion = item.occasions.find((o) => viewedOccasions.includes(o));
+    const matchedOccasion = item.occasions.find((o) => (user?.interests?.occasions ?? viewedOccasions).includes(o));
     if (matchedOccasion) {
-      return `Because you looked for ${matchedOccasion}`;
-    }
-    if (user?.interests.categories.includes(item.category)) {
-      return 'Curated from your preferences';
+      return `Perfect for ${matchedOccasion}`;
     }
     return 'Trending in Bengaluru';
   };
@@ -80,14 +91,16 @@ export const ForYouSection: React.FC = () => {
           <div>
             <div className="flex items-center gap-1.5 text-xs uppercase font-mono tracking-widest text-muted mb-1">
               <Sparkles className="w-3.5 h-3.5 text-ink" />
-              <span>Personalized Edit</span>
+              <span>{userFirstName ? `Personalized For ${userFirstName}` : 'Personalized Edit'}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-ink uppercase">
               Curated For You
             </h2>
           </div>
           <p className="text-xs text-muted max-w-xs sm:text-right">
-            {viewedCategories.length || viewedBrands.length
+            {userFirstName
+              ? `Tailored to your ${preferredCategory ? `${preferredCategory}'s` : ''} wardrobe${sizingNote}`
+              : viewedCategories.length || viewedBrands.length
               ? 'Refined using your recent browsing preferences'
               : 'Trending garments handpicked for you'}
           </p>

@@ -52,6 +52,17 @@ export const HomePage: React.FC = () => {
       {/* Personalized For You Carousel */}
       <ForYouSection />
 
+      {/* Fresh from Sellers (Just Added) */}
+      {feeds?.freshFromSellers && feeds.freshFromSellers.length > 0 && (
+        <ProductCarouselSection
+          listings={feeds.freshFromSellers}
+          eyebrow="Just Dropped"
+          title="Fresh From Sellers"
+          viewAllHref={`${ROUTES.BROWSE}?sort=newest`}
+          testId="fresh-from-sellers-section"
+        />
+      )}
+
       {/* Department Category Tiles */}
       <section className="py-12 border-b border-line">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">

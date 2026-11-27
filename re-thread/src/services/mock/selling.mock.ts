@@ -1,6 +1,6 @@
 import { AppError } from '@/shared/types';
 import type { SellingContract, ListingDraftData } from '../contracts/selling.contract';
-import type { Listing, Bundle, SellerProfile } from '@/shared/types';
+import type { Listing, Bundle, SellerProfile, User } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
 import { generateId, generateCode } from '@/shared/lib/id';
@@ -38,6 +38,14 @@ export const sellingMock: SellingContract = {
         boosted: false,
       };
       db.set('sellers', [...sellers, seller]);
+    }
+
+    // Ensure user record in db has sellerProfileId linked
+    const users = db.get<User[]>('users') ?? [];
+    const userIdx = users.findIndex((u) => u.id === session);
+    if (userIdx !== -1 && !users[userIdx]!.sellerProfileId) {
+      users[userIdx] = { ...users[userIdx]!, sellerProfileId: seller.id };
+      db.set('users', users);
     }
 
     const mrp = data.mrp ?? 1999;
