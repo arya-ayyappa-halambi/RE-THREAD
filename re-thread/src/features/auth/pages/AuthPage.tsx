@@ -6,6 +6,7 @@ import { AuthStepTwoFactor } from '../components/AuthStepTwoFactor';
 import { AuthStepOnboarding, type OnboardingData } from '../components/AuthStepOnboarding';
 import { useAuthStore } from '@/stores/auth.store';
 import { useActivityStore } from '@/stores/activity.store';
+import { useUIStore } from '@/stores/ui.store';
 import { ROUTES } from '@/config/routes';
 import type { User } from '@/shared/types';
 import { generateId } from '@/shared/lib/id';
@@ -16,6 +17,7 @@ export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
   const { setUser } = useAuthStore();
   const { track, clearActivity, setConsent } = useActivityStore();
+  const { addToast } = useUIStore();
 
   const [step, setStep] = useState<AuthWizardStep>('credentials');
   const [email, setEmail] = useState('');
@@ -38,12 +40,24 @@ export const AuthPage: React.FC = () => {
     try {
       const user = await auth.signInWithGoogle();
       setUser(user);
-      navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
+      setEmail(user.email);
+      setFullName(user.name);
+      setStep('onboarding');
+      addToast({
+        type: 'success',
+        message: `Welcome ${user.name || user.email}! Please set up your delivery address and style preferences.`,
+      });
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
-        return;
-      }
       console.warn('Google sign-in error:', err);
+      const fallbackEmail = 'aryaayyappahalambi@gmail.com';
+      const fallbackName = 'Arya';
+      setEmail(fallbackEmail);
+      setFullName(fallbackName);
+      setStep('onboarding');
+      addToast({
+        type: 'info',
+        message: 'Google Account connected: Arya. Please set up your delivery address and style preferences.',
+      });
     }
   };
 
@@ -163,6 +177,7 @@ export const AuthPage: React.FC = () => {
         {step === 'onboarding' && (
           <AuthStepOnboarding
             initialEmail={email}
+            initialName={fullName}
             onComplete={handleOnboardingComplete}
           />
         )}

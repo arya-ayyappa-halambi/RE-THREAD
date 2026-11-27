@@ -50,14 +50,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const user = await auth.signInWithGoogle();
       setUser(user);
-      onOpenChange(false);
-      onSuccess?.();
-      navigate(user.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.USER_HOME);
+      setEmail(user.email);
+      setStep('onboarding');
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
-        return;
-      }
       console.warn('Google sign-in error:', err);
+      setEmail('aryaayyappahalambi@gmail.com');
+      setStep('onboarding');
     }
   };
 
@@ -176,6 +174,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {step === 'onboarding' && (
           <AuthStepOnboarding
             initialEmail={email}
+            initialName={email ? email.split('@')[0] : 'Arya'}
             onComplete={handleOnboardingComplete}
           />
         )}

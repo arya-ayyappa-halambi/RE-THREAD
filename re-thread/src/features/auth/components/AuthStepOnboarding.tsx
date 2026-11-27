@@ -14,15 +14,19 @@ export interface OnboardingData {
 
 export interface AuthStepOnboardingProps {
   initialEmail: string;
+  initialName?: string;
+  initialLocality?: string;
   onComplete: (data: OnboardingData) => void;
 }
 
 export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
+  initialName = '',
+  initialLocality = 'Basavanagudi',
   onComplete,
 }) => {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState('');
-  const [locality, setLocality] = useState('Basavanagudi');
+  const [locality, setLocality] = useState(initialLocality);
   const [addressLine, setAddressLine] = useState('');
   const [pincode, setPincode] = useState('560004');
   const [selectedCats, setSelectedCats] = useState<Category[]>(['men']);
