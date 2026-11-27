@@ -13,17 +13,24 @@ import { appraiseGarmentWithVlm, type GarmentAppraisal } from '@/services/ai/vlm
 import { ArrowLeft, ArrowRight, Check, AlertTriangle, Layers, Sparkles } from 'lucide-react';
 
 const STEPS = ['Mode', 'Photos & AI', 'Garment Details', 'Pricing & Returns', 'Review & Publish'];
-const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft';
+const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft_v2';
 
 const DEFAULT_DRAFT: ListingDraftData = {
   kind: 'sale',
-  title: 'FabIndia Handloom Silk Kurta',
-  description: 'Gently worn indigo silk kurta with wooden buttons and side pockets.',
-  category: 'women', type: 'kurta', brand: 'FabIndia', size: 'M',
-  condition: 'like-new', color: 'Indigo Blue', fabric: 'Tussar Silk',
-  price: 1199, mrp: 2999,
-  images: ['/mock/kurta.jpg', '/mock/kurta-back.jpg', '/mock/kurta-tag.jpg'],
-  returnPolicyEnabled: true, returnWindowDays: 3,
+  title: '',
+  description: '',
+  category: 'women',
+  type: 'dress',
+  brand: '',
+  size: 'M',
+  condition: 'like-new',
+  color: '',
+  fabric: '',
+  price: 0,
+  mrp: 0,
+  images: [],
+  returnPolicyEnabled: true,
+  returnWindowDays: 3,
 };
 
 export const ListingWizardPage: React.FC = () => {
@@ -40,7 +47,15 @@ export const ListingWizardPage: React.FC = () => {
   const [formData, setFormData] = useState<ListingDraftData>(() => {
     try {
       const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Discard old mock drafts with hardcoded /mock/ URLs
+        if (parsed.images?.some((img: string) => img.includes('/mock/'))) {
+          localStorage.removeItem(DRAFT_STORAGE_KEY);
+          return DEFAULT_DRAFT;
+        }
+        return parsed;
+      }
     } catch { /* fallback */ }
     return DEFAULT_DRAFT;
   });
@@ -55,10 +70,19 @@ export const ListingWizardPage: React.FC = () => {
     setFormData((prev) => ({ ...prev, ...fields }));
   };
 
+  const handleStartFresh = () => {
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    setFormData(DEFAULT_DRAFT);
+    setAiResult(null);
+    setAppraisal(null);
+    setStep(0);
+    addToast({ type: 'info', message: 'Form cleared. Starting fresh!' });
+  };
+
   const handleNext = async () => {
     if (step === 1) {
-      if ((formData.images?.length ?? 0) < 3) {
-        addToast({ type: 'error', message: 'Please upload at least 3 photos to proceed.' });
+      if ((formData.images?.length ?? 0) < 1) {
+        addToast({ type: 'error', message: 'Please upload at least 1 photo of your garment to proceed.' });
         return;
       }
       if (aiResult?.status === 'flagged' && !aiAcknowledged) {
@@ -132,11 +156,22 @@ export const ListingWizardPage: React.FC = () => {
 
   return (
     <div data-testid="listing-wizard-page" className="max-w-[800px] mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <div>
-        <span className="text-[11px] font-mono uppercase tracking-widest text-muted">
-          Step {step + 1} of {STEPS.length}: {STEPS[step]}
-        </span>
-        <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">List a Garment</h1>
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-widest text-muted">
+            Step {step + 1} of {STEPS.length}: {STEPS[step]}
+          </span>
+          <h1 className="text-2xl font-light uppercase tracking-wide text-ink mt-0.5">List a Garment</h1>
+        </div>
+        {(formData.images?.length ?? 0) > 0 && (
+          <button
+            type="button"
+            onClick={handleStartFresh}
+            className="text-xs text-muted hover:text-danger underline font-mono transition-colors"
+          >
+            Clear &amp; Start Fresh
+          </button>
+        )}
       </div>
 
       {/* Stepper Progress */}

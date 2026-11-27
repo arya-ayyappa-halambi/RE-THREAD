@@ -101,10 +101,10 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
       <div className="flex items-center justify-between pb-2 border-b border-line">
         <div>
           <h3 className="text-xs uppercase tracking-wider font-medium text-ink flex items-center gap-2">
-            <Camera className="w-4 h-4 text-ink" /> Garment Photos (Min 3 Required)
+            <Camera className="w-4 h-4 text-ink" /> Garment Photos (1 to 5 Photos)
           </h3>
           <p className="text-[11px] text-muted mt-0.5">
-            Clear front, back, and care label photos help our AI verify authentic condition.
+            Upload at least 1 clear photo. Front, back, and care label photos help our AI verify authentic condition.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -123,59 +123,87 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
         </div>
       </div>
 
-      {/* Photo Grid */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-        {images.map((img, idx) => (
-          <div key={idx} className="relative aspect-[3/4] bg-mist border border-line overflow-hidden group">
-            <img src={img} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
-            <button
-              type="button"
-              onClick={() => handleRemovePhoto(idx)}
-              data-testid={`remove-photo-btn-${idx}`}
-              className="absolute top-1 right-1 w-5 h-5 bg-ink text-paper rounded-full flex items-center justify-center opacity-80 hover:opacity-100"
-            >
-              <X className="w-3 h-3" />
-            </button>
-            <span className="absolute bottom-1 left-1 text-[9px] font-mono bg-paper/90 px-1 border border-line">
-              Photo {idx + 1}
-            </span>
-          </div>
-        ))}
+      {/* Hidden File Input */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileUpload}
+        multiple
+        accept="image/*"
+        className="hidden"
+      />
 
-        {images.length < 5 && (
-          <div className="flex flex-col gap-1.5">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              multiple
-              accept="image/*"
-              className="hidden"
-            />
-            <button
+      {/* When Empty: Prominent Upload Box */}
+      {images.length === 0 ? (
+        <div className="border-2 border-dashed border-line hover:border-ink p-8 text-center bg-mist/20 transition-colors space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-full bg-paper border border-line flex items-center justify-center">
+            <Upload className="w-6 h-6 text-ink" />
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-ink">Upload Your Garment Photos</p>
+            <p className="text-[11px] text-muted mt-0.5">From your phone, computer, or camera (PNG, JPG, WebP)</p>
+          </div>
+          <div className="flex items-center justify-center gap-3 pt-1">
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => fileInputRef.current?.click()}
               data-testid="upload-photos-btn"
-              className="aspect-[3/4] border-2 border-dashed border-line hover:border-ink flex flex-col items-center justify-center gap-1.5 p-3 text-center transition-colors bg-mist/20 cursor-pointer"
             >
-              <Upload className="w-5 h-5 text-ink" />
-              <span className="text-[11px] text-ink font-medium">Upload Photos</span>
-              <span className="text-[9px] text-muted">From device</span>
-            </button>
-            <button
+              <Upload className="w-3.5 h-3.5 mr-1.5" />
+              <span>Choose Photos</span>
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleAddSamplePhotos}
               data-testid="add-sample-photos-btn"
-              className="text-[10px] text-muted hover:text-ink underline text-center"
             >
-              or demo samples
-            </button>
+              <span>Or Load Demo Samples</span>
+            </Button>
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        /* When Photos Present: Thumbnail Grid */
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+          {images.map((img, idx) => (
+            <div key={idx} className="relative aspect-[3/4] bg-mist border border-line overflow-hidden group">
+              <img src={img} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => handleRemovePhoto(idx)}
+                data-testid={`remove-photo-btn-${idx}`}
+                className="absolute top-1 right-1 w-5 h-5 bg-ink text-paper rounded-full flex items-center justify-center opacity-80 hover:opacity-100"
+              >
+                <X className="w-3 h-3" />
+              </button>
+              <span className="absolute bottom-1 left-1 text-[9px] font-mono bg-paper/90 px-1 border border-line">
+                Photo {idx + 1}
+              </span>
+            </div>
+          ))}
+
+          {images.length < 5 && (
+            <div className="flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="upload-more-photos-btn"
+                className="aspect-[3/4] border-2 border-dashed border-line hover:border-ink flex flex-col items-center justify-center gap-1.5 p-3 text-center transition-colors bg-mist/20 cursor-pointer"
+              >
+                <Upload className="w-5 h-5 text-ink" />
+                <span className="text-[11px] text-ink font-medium">+ Add More</span>
+                <span className="text-[9px] text-muted">{5 - images.length} slots left</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* AI Check Trigger */}
-      {images.length >= 3 && (
+      {images.length >= 1 && (
         <div className="pt-2 flex items-center gap-3">
           <Button
             type="button"
