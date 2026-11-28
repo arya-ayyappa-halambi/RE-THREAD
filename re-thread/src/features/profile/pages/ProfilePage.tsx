@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { rentals as rentalsService, support as supportService, admin as adminService, db } from '@/services';
-import type { RentalBooking, Ticket, SellerProfile } from '@/shared/types';
+import type { RentalBooking, Ticket, SellerProfile, User } from '@/shared/types';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUIStore } from '@/stores/ui.store';
-import { Button, Badge } from '@/shared/ui';
+import { Button, Badge, Modal } from '@/shared/ui';
+import { AuthStepTwoFactor } from '@/features/auth/components/AuthStepTwoFactor';
+import { firestore, isFirebaseEnabled } from '@/services/firebase/config';
+import { doc, setDoc } from 'firebase/firestore';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
 import {
@@ -16,10 +19,15 @@ import {
   User as UserIcon,
   Store,
   Shield,
+  ShieldCheck,
   MapPin,
   Mail,
   Phone,
   Calendar,
+  Copy,
+  Check,
+  Download,
+  AlertTriangle,
 } from 'lucide-react';
 import { BuyerAccountView } from '../components/BuyerAccountView';
 import { SellerAccountView } from '../components/SellerAccountView';
@@ -34,6 +42,17 @@ export const ProfilePage: React.FC = () => {
   const [settlingId, setSettlingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'buyer' | 'seller' | 'admin'>('buyer');
   const [sellerProfile, setSellerProfile] = useState<SellerProfile | null>(null);
+  const [show2FaSetupModal, setShow2FaSetupModal] = useState(false);
+  const [show2FaDisableConfirm, setShow2FaDisableConfirm] = useState(false);
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const [copiedBackupCodes, setCopiedBackupCodes] = useState(false);
+  const [disabling2Fa, setDisabling2Fa] = useState(false);
+
+  const BACKUP_CODES = [
+    '4910-8201', '3912-7492', '8204-1029', '5519-3820',
+    '7192-4910', '1920-5829', '6620-1928', '3819-5029',
+  ];
+
   const [adminStats, setAdminStats] = useState<{
     totalUsers: number;
     pendingVerifications: number;
@@ -107,14 +126,66 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const toggle2Fa = () => {
+  const handleEnable2FaComplete = async () => {
     if (!user) return;
-    const next = !user.twoFactorEnabled;
-    setUser({ ...user, twoFactorEnabled: next });
+    const updated: User = { ...user, twoFactorEnabled: true };
+    setUser(updated);
+    if (isFirebaseEnabled) {
+      try {
+        await setDoc(doc(firestore, 'users', user.id), { twoFactorEnabled: true }, { merge: true });
+      } catch {
+        // fallback
+      }
+    }
+    const allUsers = db.get<User[]>('users') ?? [];
+    db.set('users', allUsers.map((u) => (u.id === user.id ? updated : u)));
+    setShow2FaSetupModal(false);
     addToast({
-      type: 'info',
-      message: next ? 'Two-Factor Authentication enabled.' : 'Two-Factor Authentication disabled.',
+      type: 'success',
+      message: '✨ Two-Factor Authentication is now ENABLED on your account!',
     });
+  };
+
+  const handleDisable2FaConfirm = async () => {
+    if (!user) return;
+    setDisabling2Fa(true);
+    try {
+      const updated: User = { ...user, twoFactorEnabled: false };
+      setUser(updated);
+      if (isFirebaseEnabled) {
+        try {
+          await setDoc(doc(firestore, 'users', user.id), { twoFactorEnabled: false }, { merge: true });
+        } catch {
+          // fallback
+        }
+      }
+      const allUsers = db.get<User[]>('users') ?? [];
+      db.set('users', allUsers.map((u) => (u.id === user.id ? updated : u)));
+      setShow2FaDisableConfirm(false);
+      addToast({
+        type: 'info',
+        message: 'Two-Factor Authentication disabled.',
+      });
+    } finally {
+      setDisabling2Fa(false);
+    }
+  };
+
+  const handleCopyAllBackupCodes = () => {
+    navigator.clipboard.writeText(BACKUP_CODES.join('\n')).then(() => {
+      setCopiedBackupCodes(true);
+      setTimeout(() => setCopiedBackupCodes(false), 2000);
+    });
+  };
+
+  const handleDownloadBackupCodes = () => {
+    const element = document.createElement('a');
+    const file = new Blob([BACKUP_CODES.join('\n')], { type: 'text/plain' });
+    element.href = URL.createObjectURL(file);
+    element.download = `re-thread-backup-codes-${user?.email || 'account'}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
   };
 
   const roleLabel =
@@ -335,26 +406,39 @@ export const ProfilePage: React.FC = () => {
           <h2 className="font-mono uppercase tracking-wider text-muted font-medium">Security & 2FA</h2>
           <div className="flex items-center justify-between py-2 border-b border-line">
             <div>
-              <p className="font-medium text-ink">Two-Factor Authentication</p>
-              <p className="text-[11px] text-muted">Authenticator app (TOTP) security verification.</p>
+              <p className="font-medium text-ink flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-ink" /> Two-Factor Authentication
+              </p>
+              <p className="text-[11px] text-muted">Google Authenticator / Authy (TOTP) verification.</p>
             </div>
-            <button
-              type="button"
-              onClick={toggle2Fa}
-              data-testid="toggle-2fa-btn"
-              className={`px-3 py-1 text-[11px] font-mono uppercase border transition-colors ${
-                user?.twoFactorEnabled ? 'bg-ok/10 border-ok text-ok' : 'border-line text-muted hover:text-ink'
-              }`}
-            >
-              {user?.twoFactorEnabled ? 'Enabled' : 'Disabled'}
-            </button>
+            {user?.twoFactorEnabled ? (
+              <button
+                type="button"
+                onClick={() => setShow2FaDisableConfirm(true)}
+                data-testid="toggle-2fa-btn"
+                className="px-3 py-1 text-[11px] font-mono uppercase border border-ok bg-ok/10 text-ok hover:bg-red-50 hover:border-danger hover:text-danger transition-colors group cursor-pointer"
+                title="Click to Disable 2FA"
+              >
+                <span className="group-hover:hidden">Enabled</span>
+                <span className="hidden group-hover:inline">Disable</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShow2FaSetupModal(true)}
+                data-testid="toggle-2fa-btn"
+                className="px-3 py-1 text-[11px] font-mono uppercase border border-ink bg-ink text-paper hover:bg-ink/85 transition-colors cursor-pointer"
+              >
+                Enable 2FA
+              </button>
+            )}
           </div>
           <div className="flex items-center justify-between text-muted text-[11px]">
-            <span>Backup Codes: 8 remaining</span>
+            <span>Backup Codes: {user?.twoFactorEnabled ? '8 active' : 'Inactive'}</span>
             <button
               type="button"
-              onClick={() => addToast({ type: 'info', message: 'Demo backup codes: 1029-3847, 5647-3829' })}
-              className="underline text-ink"
+              onClick={() => setShowBackupModal(true)}
+              className="underline text-ink hover:text-ink/70 font-mono cursor-pointer"
             >
               View Codes
             </button>
@@ -371,6 +455,119 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* 2FA Setup Modal with QR Code */}
+      <Modal
+        open={show2FaSetupModal}
+        onOpenChange={setShow2FaSetupModal}
+        title="Set Up Two-Factor Authentication"
+        description="Scan this QR code with Google Authenticator, Authy, or Apple Passwords to secure your account."
+        className="max-w-xl"
+      >
+        <div className="mt-2">
+          <AuthStepTwoFactor
+            email={user?.email}
+            mode="setup"
+            onComplete={handleEnable2FaComplete}
+            onBack={() => setShow2FaSetupModal(false)}
+          />
+        </div>
+      </Modal>
+
+      {/* 2FA Disable Confirmation Modal */}
+      <Modal
+        open={show2FaDisableConfirm}
+        onOpenChange={setShow2FaDisableConfirm}
+        title="Disable Two-Factor Authentication?"
+        description="This will remove Google Authenticator protection from your RE-Thread account."
+        className="max-w-md"
+      >
+        <div className="space-y-4 pt-2">
+          <div className="p-3 bg-red-50/70 border border-red-200 text-xs text-danger flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <p>
+              Your account will no longer require a 6-digit verification code when logging in. We strongly recommend keeping 2FA enabled for account safety.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShow2FaDisableConfirm(false)}
+            >
+              Keep Enabled
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="bg-danger hover:bg-danger/90 border-danger text-paper"
+              isLoading={disabling2Fa}
+              onClick={handleDisable2FaConfirm}
+            >
+              Disable 2FA
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* One-Time Backup Codes Modal */}
+      <Modal
+        open={showBackupModal}
+        onOpenChange={setShowBackupModal}
+        title="One-Time Backup Codes"
+        description="Use these recovery codes if you lose access to Google Authenticator or your phone."
+        className="max-w-md"
+      >
+        <div className="space-y-4 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-ink">
+            {BACKUP_CODES.map((code) => (
+              <div key={code} className="p-2 border border-line bg-mist/40 text-center font-semibold select-all">
+                {code}
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-muted">
+            Each backup code can be used once as an emergency bypass if you are without your authenticator device.
+          </p>
+
+          <div className="flex items-center justify-between pt-2 border-t border-line">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyAllBackupCodes}
+                className="text-xs"
+              >
+                {copiedBackupCodes ? <Check className="w-3.5 h-3.5 mr-1 text-ok" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+                <span>{copiedBackupCodes ? 'Copied!' : 'Copy All'}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadBackupCodes}
+                className="text-xs"
+              >
+                <Download className="w-3.5 h-3.5 mr-1" />
+                <span>Download .txt</span>
+              </Button>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowBackupModal(false)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -26,6 +26,8 @@ export const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [isSellerAccount, setIsSellerAccount] = useState(false);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorMode, setTwoFactorMode] = useState<'setup' | 'challenge'>('setup');
+  const [pending2FaUser, setPending2FaUser] = useState<User | null>(null);
   const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
 
   const handleDemoLogin = (demoUser: User) => {
@@ -113,6 +115,14 @@ export const AuthPage: React.FC = () => {
       }
 
       if (existingUser) {
+        // If the user has 2FA enabled, challenge for the 6-digit TOTP code
+        if (existingUser.twoFactorEnabled) {
+          setPending2FaUser(existingUser);
+          setTwoFactorMode('challenge');
+          setStep('2fa');
+          return;
+        }
+
         setUser(existingUser);
         const isAlreadyOnboarded = Boolean(
           existingUser.onboardingComplete ||
@@ -136,12 +146,30 @@ export const AuthPage: React.FC = () => {
       }
     }
 
-    // Direct transition to 2FA / onboarding without non-functional OTP blocking
+    setPending2FaUser(null);
+    setTwoFactorMode('setup');
     setStep('2fa');
   };
 
   const handleOtpVerified = () => {
+    setTwoFactorMode('setup');
     setStep('2fa');
+  };
+
+  const handleTwoFactorLoginComplete = () => {
+    if (!pending2FaUser) return;
+    setUser(pending2FaUser);
+    addToast({
+      type: 'success',
+      message: `Welcome back, ${pending2FaUser.name}!`,
+    });
+    if (pending2FaUser.role === 'admin') {
+      navigate(ROUTES.ADMIN_DASHBOARD);
+    } else if (pending2FaUser.sellerProfileId) {
+      navigate(ROUTES.SELLER_DASHBOARD);
+    } else {
+      navigate(ROUTES.USER_HOME);
+    }
   };
 
   const handleTwoFactorComplete = () => {
@@ -255,9 +283,11 @@ export const AuthPage: React.FC = () => {
 
         {step === '2fa' && (
           <AuthStepTwoFactor
-            email={email}
-            onComplete={handleTwoFactorComplete}
-            onSkip={handleTwoFactorSkip}
+            email={pending2FaUser?.email || email}
+            mode={twoFactorMode}
+            onComplete={twoFactorMode === 'challenge' ? handleTwoFactorLoginComplete : handleTwoFactorComplete}
+            onSkip={twoFactorMode === 'setup' ? handleTwoFactorSkip : undefined}
+            onBack={() => setStep('credentials')}
           />
         )}
 
