@@ -41,10 +41,10 @@ export const catalogFirebase: CatalogContract = {
         .map((d) => d.data() as Listing)
         .filter((l) => l.status === 'live');
 
-      // Merge listings: local mock catalog (fresh drops & user uploads) takes priority
+      // Merge listings: Cloud Firestore community uploads take top priority
       const mergedMap = new Map<string, Listing>();
-      mockResult.items.forEach((item) => mergedMap.set(item.id, item));
-      firestoreItems.forEach((item) => {
+      firestoreItems.forEach((item) => mergedMap.set(item.id, item));
+      mockResult.items.forEach((item) => {
         if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
       });
 
@@ -111,8 +111,10 @@ export const catalogFirebase: CatalogContract = {
         if (sort === 'price-asc') return a.price - b.price;
         if (sort === 'price-desc') return b.price - a.price;
         if (sort === 'popularity') return b.popularity - a.popularity;
-        const isANew = Date.now() - new Date(a.createdAt).getTime() < 86400000 ? 50 : 0;
-        const isBNew = Date.now() - new Date(b.createdAt).getTime() < 86400000 ? 50 : 0;
+        const aAge = Date.now() - new Date(a.createdAt).getTime();
+        const bAge = Date.now() - new Date(b.createdAt).getTime();
+        const isANew = aAge < 86400000 * 3 ? 500 : 0;
+        const isBNew = bAge < 86400000 * 3 ? 500 : 0;
         return (b.popularity + isBNew) - (a.popularity + isANew);
       });
 
@@ -174,16 +176,21 @@ export const catalogFirebase: CatalogContract = {
         .map((d) => d.data() as Listing)
         .filter((l) => l.status === 'live');
 
-      // Local listings (which contain user uploaded items AND fresh refresh drops at the very front) TAKE TOP PRIORITY!
+      // Sort Firestore live listings by newest first so real community uploads lead the feed
+      const sortedFirestore = [...firestoreListings].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
+      // Real community seller listings from Cloud Firestore TAKE TOP PRIORITY at the front!
       const localListings = mockFeeds.freshFromSellers;
       const mergedListings = deduplicateListings([
+        ...sortedFirestore,
         ...localListings,
-        ...firestoreListings,
       ]);
 
       return {
-        freshFromSellers: mergedListings.slice(0, 12),
-        forYou: deduplicateListings(mockFeeds.forYou.length > 0 ? mockFeeds.forYou : mergedListings).slice(0, 8),
+        freshFromSellers: mergedListings.slice(0, 16),
+        forYou: deduplicateListings([...sortedFirestore, ...mockFeeds.forYou]).slice(0, 8),
         trending: deduplicateListings([...mergedListings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8),
         rentSpotlight: deduplicateListings(mergedListings.filter((l) => l.kind === 'rent')).slice(0, 8),
         bundles: mockFeeds.bundles,
@@ -211,10 +218,10 @@ export const catalogFirebase: CatalogContract = {
         return catMatch || occMatch;
       });
 
-      // Local recommendations (including fresh drops and user uploads) take priority!
+      // Real community items take priority in recommendations
       return deduplicateListings([
-        ...mockForYou,
         ...matchedFirestore,
+        ...mockForYou,
       ]).slice(0, 8);
     } catch {
       return deduplicateListings(mockForYou).slice(0, 8);

@@ -162,6 +162,9 @@ function classifyColor(hsl: HSL): { name: string; hex: string } {
  */
 function loadImageElement(source: string | File): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
+    if (typeof window === 'undefined' || typeof Image === 'undefined') {
+      return resolve(null);
+    }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);

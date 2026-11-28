@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { aiCheck as aiCheckService } from '@/services';
 import { uploadToCloudinary } from '@/services/cloudinary/upload';
+import { ensureCloudImageUrl } from '@/services/firebase/imageStorage';
 import type { AiCheckResult } from '@/shared/types';
 import { Badge, Button } from '@/shared/ui';
 import { Camera, AlertTriangle, CheckCircle2, RefreshCw, X, Sparkles, Upload, Loader2, Cloud } from 'lucide-react';
@@ -57,16 +58,23 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
 
     setUploadingCdn(true);
     try {
-      // Convert to persistent Data URLs or upload to Cloudinary for permanent hosting
+      // Convert to cloud-hosted HTTPS URLs (Cloudinary or Firebase Storage)
       const convertedUrls = await Promise.all(
-        selected.map(async (file) => {
+        selected.map(async (file, idx) => {
           try {
             const cloudUrl = await uploadToCloudinary(file);
             if (cloudUrl && cloudUrl.startsWith('http')) return cloudUrl;
           } catch (err) {
-            console.warn('Cloudinary upload notice, using persistent Data URL:', err);
+            console.warn('Cloudinary upload notice, checking Firebase Storage fallback:', err);
           }
-          return await fileToDataUrl(file);
+          const dataUrl = await fileToDataUrl(file);
+          try {
+            const firebaseStorageUrl = await ensureCloudImageUrl(dataUrl, 'draft-upload', idx);
+            if (firebaseStorageUrl && firebaseStorageUrl.startsWith('http')) return firebaseStorageUrl;
+          } catch (e) {
+            console.warn('Firebase storage fallback notice:', e);
+          }
+          return dataUrl;
         })
       );
 
