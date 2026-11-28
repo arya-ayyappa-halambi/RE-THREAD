@@ -53,13 +53,13 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Column 2: Company */}
-          <div className="md:col-span-2">
+          <div className="md:col-span-3 lg:col-span-2">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
               Company
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
-                <Link to={ROUTES.STORIES} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.STORIES}?tag=Impact`} className="hover:text-ink transition-colors">
                   Our Impact
                 </Link>
               </li>
@@ -81,25 +81,25 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 3: Get Help */}
-          <div className="md:col-span-2">
+          {/* Column 3: Standards & Help */}
+          <div className="md:col-span-3 lg:col-span-3">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
-              Get Help
+              Standards & Help
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
+              <li>
+                <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
+                  AI Verification System
+                </Link>
+              </li>
               <li>
                 <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
                   Help Center & FAQ
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
-                  Return Policy
-                </Link>
-              </li>
-              <li>
-                <Link to={ROUTES.RENT} className="hover:text-ink transition-colors">
-                  Rental Terms
+                <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
+                  Return Policy & Rental Terms
                 </Link>
               </li>
               <li>
@@ -110,33 +110,8 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 4: Connect */}
-          <div className="md:col-span-2">
-            <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
-              Connect
-            </h4>
-            <ul className="space-y-2.5 text-xs text-muted">
-              <li>
-                <a href="#instagram" className="hover:text-ink transition-colors">
-                  Instagram
-                </a>
-              </li>
-              <li>
-                <a href="#twitter" className="hover:text-ink transition-colors">
-                  X / Twitter
-                </a>
-              </li>
-              <li>
-                <span className="text-muted block">Bengaluru, Karnataka</span>
-              </li>
-              <li>
-                <span className="font-mono text-muted block">hello@re-thread.in</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 5: Newsletter Email Capture */}
-          <div className="md:col-span-4">
+          {/* Column 4: Newsletter Email Capture */}
+          <div className="md:col-span-6 lg:col-span-5">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-2">
               Stay in the loop
             </h4>
@@ -175,13 +150,13 @@ export const Footer: React.FC = () => {
         {/* Legal Row */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
+            <Link to={ROUTES.PRIVACY} className="hover:text-ink transition-colors">
               Privacy Policy
             </Link>
-            <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
+            <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
               Terms of Service
             </Link>
-            <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
+            <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
               Verification Standards
             </Link>
             <Link to={ROUTES.STORIES} className="hover:text-ink transition-colors">

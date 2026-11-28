@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db, INITIAL_ARTICLES } from '@/services';
 import type { Article } from '@/shared/types';
 import { Button } from '@/shared/ui';
@@ -10,17 +10,41 @@ const TAGS = ['All', 'Community', 'Impact', 'Seller Guide', 'Care'] as const;
 
 export const StoriesPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [articles, setArticles] = useState<Article[]>([]);
-  const [selectedTag, setSelectedTag] = useState<string>('All');
+  
+  const tagParam = searchParams.get('tag');
+  const initialTag = tagParam && TAGS.some((t) => t.toLowerCase() === tagParam.toLowerCase())
+    ? TAGS.find((t) => t.toLowerCase() === tagParam.toLowerCase())!
+    : 'All';
+
+  const [selectedTag, setSelectedTag] = useState<string>(initialTag);
+
+  useEffect(() => {
+    if (tagParam && TAGS.some((t) => t.toLowerCase() === tagParam.toLowerCase())) {
+      setSelectedTag(TAGS.find((t) => t.toLowerCase() === tagParam.toLowerCase())!);
+    }
+  }, [tagParam]);
 
   useEffect(() => {
     const list = db.get<Article[]>('articles');
-    if (list && list.length > 0) {
+    if (list && list.length >= INITIAL_ARTICLES.length) {
       setArticles(list);
     } else {
       setArticles(INITIAL_ARTICLES);
+      db.set('articles', INITIAL_ARTICLES);
     }
   }, []);
+
+  const handleSelectTag = (tag: string) => {
+    setSelectedTag(tag);
+    if (tag === 'All') {
+      searchParams.delete('tag');
+    } else {
+      searchParams.set('tag', tag);
+    }
+    setSearchParams(searchParams, { replace: true });
+  };
 
   const filtered = selectedTag === 'All'
     ? articles
@@ -46,7 +70,7 @@ export const StoriesPage: React.FC = () => {
             key={tag}
             type="button"
             data-testid={`tag-${tag.toLowerCase().replace(/\s+/g, '-')}`}
-            onClick={() => setSelectedTag(tag)}
+            onClick={() => handleSelectTag(tag)}
             className={`px-3.5 py-1.5 uppercase font-mono text-[11px] tracking-wider transition-colors border ${
               selectedTag === tag ? 'bg-ink text-paper border-ink font-medium' : 'border-line text-muted hover:text-ink bg-paper'
             }`}

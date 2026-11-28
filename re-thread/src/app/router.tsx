@@ -44,6 +44,9 @@ const AdminListingsPage = React.lazy(() => import('@/features/admin/pages/AdminL
 const AdminComplaintsPage = React.lazy(() => import('@/features/admin/pages/AdminComplaintsPage'));
 const StoriesPage = React.lazy(() => import('@/features/stories/pages/StoriesPage'));
 const StoryDetailPage = React.lazy(() => import('@/features/stories/pages/StoryDetailPage'));
+const PrivacyPolicyPage = React.lazy(() => import('@/features/legal/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsOfServicePage = React.lazy(() => import('@/features/legal/pages/TermsOfServicePage').then((m) => ({ default: m.TermsOfServicePage })));
+const VerificationStandardsPage = React.lazy(() => import('@/features/legal/pages/VerificationStandardsPage').then((m) => ({ default: m.VerificationStandardsPage })));
 const NotFoundPage = React.lazy(() => import('@/features/common/pages/NotFoundPage'));
 
 const wrap = (Component: React.ComponentType) => (
@@ -81,6 +84,9 @@ export const router = createBrowserRouter([
       { path: ROUTES.PROFILE, element: wrap(ProfilePage) },
       { path: ROUTES.STORIES, element: wrap(StoriesPage) },
       { path: ROUTES.STORY_DETAIL, element: wrap(StoryDetailPage) },
+      { path: ROUTES.PRIVACY, element: wrap(PrivacyPolicyPage) },
+      { path: ROUTES.TERMS, element: wrap(TermsOfServicePage) },
+      { path: ROUTES.VERIFICATION_STANDARDS, element: wrap(VerificationStandardsPage) },
       { path: ROUTES.KITCHEN_SINK, element: wrap(KitchenSinkPage) },
     ],
   },

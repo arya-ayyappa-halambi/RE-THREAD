@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '@/shared/ui';
-import { Copy, Check, Key, ShieldCheck, RefreshCw, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Copy, Check, Key, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import {
-  generateTOTP,
   verifyTOTP,
-  getSecondsRemaining,
   formatBase32Key,
 } from '@/shared/lib/totp';
 
@@ -31,8 +29,6 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(30);
-  const [currentLiveCode, setCurrentLiveCode] = useState<string>('');
 
   // Valid RFC 4648 Base32 Secret Key (A-Z, 2-7) for Google Authenticator / Authy / Apple Passwords
   const base32Secret = 'RT2F7742KORABLR7';
@@ -71,31 +67,6 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
     };
   }, [otpauthUri]);
 
-  // 2. Track live 30-second TOTP cycle & current code for demo/testing convenience
-  const updateLiveTotp = useCallback(async () => {
-    try {
-      const live = await generateTOTP(base32Secret);
-      setCurrentLiveCode(live);
-    } catch {
-      // ignore
-    }
-  }, [base32Secret]);
-
-  useEffect(() => {
-    updateLiveTotp();
-    setSecondsRemaining(getSecondsRemaining());
-
-    const timer = setInterval(() => {
-      const remaining = getSecondsRemaining();
-      setSecondsRemaining(remaining);
-      if (remaining === 30 || remaining === 29) {
-        updateLiveTotp();
-      }
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [updateLiveTotp]);
-
   const handleCopyKey = () => {
     navigator.clipboard.writeText(base32Secret).then(() => {
       setCopiedKey(true);
@@ -105,17 +76,9 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
 
   const handleCopyBackup = () => {
     navigator.clipboard.writeText(backupCodes.join('\n')).then(() => {
-      setCopiedCodes(false);
       setCopiedCodes(true);
       setTimeout(() => setCopiedCodes(false), 2000);
     });
-  };
-
-  const handleAutoFillLiveCode = () => {
-    if (currentLiveCode) {
-      setCode(currentLiveCode);
-      setError('');
-    }
   };
 
   const handleVerify = async (e?: React.FormEvent) => {
@@ -130,7 +93,7 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
     setError('');
 
     try {
-      // Validate against live TOTP algorithm (RFC 6238), backup codes, or demo code
+      // Validate against live TOTP algorithm (RFC 6238) or backup codes
       const result = await verifyTOTP(base32Secret, clean, backupCodes);
       if (result.valid) {
         setVerified(true);
@@ -138,7 +101,7 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
           onComplete();
         }, 500);
       } else {
-        setError('Invalid verification code. Please check Google Authenticator / Authy and try again.');
+        setError('Invalid verification code. Please check your authenticator app and enter the current 6-digit code.');
       }
     } catch {
       setError('Verification failed. Try again.');
@@ -176,47 +139,55 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
             <span className="text-ink font-medium">Compatible with:</span>
             <span className="px-2 py-0.5 border border-line bg-paper text-ink">Google Authenticator</span>
             <span className="px-2 py-0.5 border border-line bg-paper text-ink">Twilio Authy</span>
-            <span className="px-2 py-0.5 border border-line bg-paper text-ink">Apple Passwords / iOS</span>
+            <span className="px-2 py-0.5 border border-line bg-paper text-ink">Apple Passwords</span>
             <span className="px-2 py-0.5 border border-line bg-paper text-ink">Microsoft Authenticator</span>
           </div>
 
-          {/* Real Scan QR & Base32 Secret */}
-          <div className="flex flex-col sm:flex-row items-center gap-5 p-4 border border-line bg-mist/30">
-            {/* QR Code Container */}
-            <div className="w-36 h-36 bg-paper border border-line p-2 flex flex-col items-center justify-center text-ink shrink-0 relative shadow-sm">
+          {/* QR Code & Key Container */}
+          <div className="border border-line bg-paper p-4 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+            {/* Left: Real QR Code */}
+            <div className="flex-shrink-0 bg-paper p-2 border border-line shadow-sm">
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="Scan 2FA QR Code"
-                  className="w-full h-full object-contain"
+                  alt="2FA QR Code"
+                  className="w-36 h-36 sm:w-40 sm:h-40 block"
+                  data-testid="auth-2fa-qr"
                 />
               ) : (
-                <div className="flex flex-col items-center justify-center text-center p-2 text-muted">
-                  <RefreshCw className="w-5 h-5 animate-spin mb-1 text-ink" />
-                  <span className="text-[9px] font-mono">Generating QR...</span>
+                <div className="w-36 h-36 sm:w-40 sm:h-40 bg-mist flex items-center justify-center font-mono text-xs text-muted">
+                  Generating QR...
                 </div>
               )}
             </div>
 
-            {/* Manual Setup Key & App Instructions */}
-            <div className="flex-1 space-y-3 text-xs w-full">
+            {/* Right: Manual Key & Account Metadata */}
+            <div className="flex-1 space-y-3 w-full">
               <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted text-[11px] block font-medium uppercase tracking-wider">
-                    Manual Setup Key (Base32)
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-medium flex items-center gap-1">
+                    <Key className="w-3 h-3" /> Manual Setup Key (Base32)
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyKey}
-                    className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-ink transition-colors font-mono"
-                    title="Copy Base32 Secret Key"
+                    data-testid="copy-key-btn"
+                    className="text-[10px] text-ink font-mono hover:underline flex items-center gap-1"
                   >
-                    {copiedKey ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedKey ? 'Copied' : 'Copy Key'}</span>
+                    {copiedKey ? (
+                      <>
+                        <Check className="w-3 h-3 text-ok" />
+                        <span className="text-ok">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Copy Key</span>
+                      </>
+                    )}
                   </button>
                 </div>
-
-                <div className="mt-1">
+                <div className="relative">
                   <code className="block bg-paper border border-line px-3 py-1.5 font-mono text-xs text-ink select-all font-semibold tracking-widest text-center sm:text-left">
                     {formattedKey}
                   </code>
@@ -231,26 +202,6 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
                   Issuer: <strong className="text-ink">RE-Thread</strong>
                 </p>
               </div>
-
-              {/* Live TOTP Helper for Demo Testing */}
-              {currentLiveCode && (
-                <div className="pt-1 flex items-center justify-between text-[11px] font-mono border-t border-line/60">
-                  <div className="flex items-center gap-1 text-muted">
-                    <span className="w-2 h-2 rounded-full bg-ok inline-block animate-pulse" />
-                    <span>Live Code:</span>
-                    <span className="text-ink font-semibold">{currentLiveCode}</span>
-                    <span className="text-[9px] text-muted">({secondsRemaining}s)</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAutoFillLiveCode}
-                    className="text-[10px] text-ink underline hover:text-ink/70 flex items-center gap-1"
-                  >
-                    <Sparkles className="w-3 h-3 text-amber-600" />
-                    <span>Auto-fill</span>
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </>
@@ -266,16 +217,6 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
               Check Google Authenticator or Authy on your registered device.
             </p>
           </div>
-          {currentLiveCode && (
-            <button
-              type="button"
-              onClick={handleAutoFillLiveCode}
-              className="text-[11px] font-mono border border-line px-2.5 py-1 bg-paper hover:bg-mist text-ink flex items-center gap-1.5 transition-colors"
-            >
-              <Sparkles className="w-3 h-3 text-amber-600" />
-              <span>Auto-fill ({currentLiveCode})</span>
-            </button>
-          )}
         </div>
       )}
 
@@ -299,14 +240,14 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
               }}
               placeholder="000000"
               autoFocus
-              className="w-full tracking-[0.4em] font-mono text-lg text-center px-4 py-2.5 border border-line bg-paper text-ink focus:outline-none focus:border-ink transition-colors"
+              className="w-full tracking-[0.4em] font-mono text-lg text-center px-4 py-2.5 border border-line bg-paper text-ink focus:outline-none focus:border-ink transition-colors font-medium"
               data-testid="auth-2fa-input"
             />
           </div>
           <p className="text-[11px] text-muted mt-1.5">
             {mode === 'challenge'
-              ? 'Enter the 6-digit code shown in your app, any 8-digit backup code, or demo code 123456.'
-              : 'Enter the 6-digit dynamic code shown in Google Authenticator or Authy (demo bypass 123456 accepted).'}
+              ? 'Enter the 6-digit dynamic code shown in Google Authenticator or Authy.'
+              : 'Enter the 6-digit code currently displayed in your authenticator app to complete setup.'}
           </p>
         </div>
 
@@ -345,7 +286,7 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
           {mode === 'setup' && onSkip && (
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="md"
               onClick={onSkip}
               className="uppercase tracking-wider text-xs"
@@ -358,36 +299,46 @@ export const AuthStepTwoFactor: React.FC<AuthStepTwoFactorProps> = ({
           {mode === 'challenge' && onBack && (
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="md"
               onClick={onBack}
               className="uppercase tracking-wider text-xs"
-              data-testid="auth-2fa-back-btn"
             >
-              Back to Login
+              Back
             </Button>
           )}
         </div>
       </form>
 
-      {/* Backup codes (shown in setup mode) */}
+      {/* Backup Codes Section */}
       {mode === 'setup' && (
-        <div className="pt-2 border-t border-line text-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] uppercase font-mono tracking-wider text-muted flex items-center gap-1">
-              <Key className="h-3 w-3" /> One-Time Backup Codes
+        <div className="pt-2 border-t border-line space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-medium flex items-center gap-1.5">
+              <Key className="w-3 h-3 text-ink" /> One-Time Backup Codes
             </span>
             <button
               type="button"
               onClick={handleCopyBackup}
-              className="text-[11px] underline text-muted hover:text-ink font-mono transition-colors"
+              data-testid="copy-backup-btn"
+              className="text-[10px] text-ink font-mono hover:underline flex items-center gap-1"
             >
-              {copiedCodes ? 'Copied 8 Codes!' : 'Copy 8 Codes'}
+              {copiedCodes ? (
+                <>
+                  <Check className="w-3 h-3 text-ok" />
+                  <span className="text-ok">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>Copy 8 Codes</span>
+                </>
+              )}
             </button>
           </div>
-          <div className="grid grid-cols-4 gap-1.5 font-mono text-[10px] text-muted">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px] text-muted">
             {backupCodes.map((c) => (
-              <span key={c} className="p-1 bg-mist text-center border border-line/40 select-all font-medium">
+              <span key={c} className="p-1.5 border border-line/70 bg-mist/50 text-center select-all">
                 {c}
               </span>
             ))}
