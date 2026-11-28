@@ -184,8 +184,8 @@ export const Footer: React.FC = () => {
             <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
               Verification Standards
             </Link>
-            <Link to={ROUTES.KITCHEN_SINK} className="hover:text-ink font-mono text-[11px] underline">
-              Kitchen Sink
+            <Link to={ROUTES.STORIES} className="hover:text-ink transition-colors">
+              Circular Stories
             </Link>
           </div>
           <div className="flex items-center gap-2">

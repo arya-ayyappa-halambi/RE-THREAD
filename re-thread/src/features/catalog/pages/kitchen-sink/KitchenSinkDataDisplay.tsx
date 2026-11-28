@@ -17,6 +17,7 @@ export const KitchenSinkDataDisplay: React.FC = () => {
   const [ratingVal, setRatingVal] = useState(4.5);
   const [currentStep, setCurrentStep] = useState(1);
   const [activeChip, setActiveChip] = useState('Festive');
+  const [chipVisible, setChipVisible] = useState(true);
 
   return (
     <section className="space-y-8 border-b border-line pb-10 text-left">
@@ -48,7 +49,9 @@ export const KitchenSinkDataDisplay: React.FC = () => {
               onClick={() => setActiveChip(occ)}
             />
           ))}
-          <Chip label="Removable Chip" onRemove={() => alert('Removed!')} />
+          {chipVisible && (
+            <Chip label="Removable Chip" onRemove={() => setChipVisible(false)} />
+          )}
         </div>
       </div>
 

@@ -65,7 +65,7 @@ export const KitchenSinkFeedback: React.FC = () => {
             title="No Listings Found"
             description="Try adjusting your occasion or size filters."
             actionLabel="Reset Filters"
-            onAction={() => alert('Reset filters')}
+            onAction={() => addToast({ type: 'info', message: 'Filters reset to default.' })}
           />
         </div>
 
@@ -74,7 +74,7 @@ export const KitchenSinkFeedback: React.FC = () => {
           <ErrorState
             title="Connection Interrupted"
             message="Unable to fetch Bengaluru seller listings."
-            onRetry={() => alert('Retrying fetch...')}
+            onRetry={() => addToast({ type: 'info', message: 'Retrying connection to feed...' })}
           />
         </div>
       </div>

@@ -6,6 +6,7 @@ import {
 } from '@/shared/lib/geolocation';
 import { MapPin, Navigation, Loader2 } from 'lucide-react';
 import type { Category, Occasion } from '@/shared/types';
+import { useUIStore } from '@/stores/ui.store';
 
 export interface OnboardingData {
   name: string;
@@ -86,7 +87,10 @@ export const AuthStepOnboarding: React.FC<AuthStepOnboardingProps> = ({
         setPincode(res.pincode);
       }
     } catch (err: any) {
-      alert(err.message || 'Unable to retrieve GPS coordinates. Please allow location permissions in your browser.');
+      useUIStore.getState().addToast({
+        type: 'error',
+        message: err.message || 'Unable to retrieve GPS coordinates. Please allow location permissions in your browser.',
+      });
     } finally {
       setIsDetectingGps(false);
     }

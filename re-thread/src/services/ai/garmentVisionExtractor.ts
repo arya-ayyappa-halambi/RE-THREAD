@@ -119,18 +119,25 @@ function classifyColor(hsl: HSL): { name: string; hex: string } {
     return { name: 'Sage Green', hex: '#10B981' };
   }
 
-  // Cyan / Sky Blue / Teal
-  if (h >= 165 && h < 205) {
-    if (l > 70) return { name: 'Sky Blue', hex: '#7DD3FC' };
+  // Cyan / Aqua / Turquoise (strict green-cyan)
+  if (h >= 165 && h < 184) {
+    if (l > 75) return { name: 'Pastel Mint', hex: '#A7F3D0' };
     if (l < 35) return { name: 'Deep Teal', hex: '#115E59' };
-    return { name: 'Aqua / Turquoise', hex: '#06B6D4' };
+    return { name: 'Aqua Turquoise', hex: '#06B6D4' };
   }
 
-  // Blue / Cobalt / Navy
-  if (h >= 205 && h < 255) {
+  // Sky Blue / Powder Blue / Cerulean (184..215)
+  if (h >= 184 && h < 215) {
+    if (l > 72) return { name: 'Powder Sky Blue', hex: '#BAE6FD' };
+    if (l > 42) return { name: 'Sky Blue', hex: '#38BDF8' };
+    return { name: 'Slate Blue', hex: '#1E40AF' };
+  }
+
+  // Blue / Cobalt / Navy (215..255)
+  if (h >= 215 && h < 255) {
     if (l < 28) return { name: 'Navy Blue', hex: '#1E3A8A' };
-    if (l > 70) return { name: 'Powder Blue', hex: '#BAE6FD' };
-    if (s > 60) return { name: 'Cobalt Blue', hex: '#2563EB' };
+    if (l > 72) return { name: 'Pastel Blue', hex: '#DBEAFE' };
+    if (s > 55) return { name: 'Cobalt Blue', hex: '#2563EB' };
     return { name: 'Classic Blue', hex: '#3B82F6' };
   }
 
@@ -225,13 +232,21 @@ export async function analyzeGarmentImage(source: string | File): Promise<Garmen
     const blockWidth = Math.floor(width / gridSize);
     const blockHeight = Math.floor(height / gridSize);
     const gridLum: number[][] = Array.from({ length: gridSize }, () => Array(gridSize).fill(0));
+    const gridHue: number[][] = Array.from({ length: gridSize }, () => Array(gridSize).fill(0));
+    const gridSat: number[][] = Array.from({ length: gridSize }, () => Array(gridSize).fill(0));
     const gridCount: number[][] = Array.from({ length: gridSize }, () => Array(gridSize).fill(0));
 
-    // Focus analysis on inner 80% to avoid plain wall/background margins
-    const minX = Math.floor(width * 0.1);
-    const maxX = Math.floor(width * 0.9);
-    const minY = Math.floor(height * 0.1);
-    const maxY = Math.floor(height * 0.9);
+    // Garment silhouette bounding box
+    let minGarmentX = width;
+    let maxGarmentX = 0;
+    let minGarmentY = height;
+    let maxGarmentY = 0;
+
+    // Focus analysis on inner 85% to avoid plain wall/background margins
+    const minX = Math.floor(width * 0.08);
+    const maxX = Math.floor(width * 0.92);
+    const minY = Math.floor(height * 0.06);
+    const maxY = Math.floor(height * 0.94);
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -249,26 +264,33 @@ export async function analyzeGarmentImage(source: string | File): Promise<Garmen
           edgeSum += Math.abs(luma - prevLuma);
         }
 
-        // Fill grid block for stain detection
-        const gx = Math.min(gridSize - 1, Math.floor(x / blockWidth));
-        const gy = Math.min(gridSize - 1, Math.floor(y / blockHeight));
-        gridLum[gy]![gx]! += luma;
-        gridCount[gy]![gx]! += 1;
-
-        // Skip non-garment border area for color extraction
-        if (x < minX || x > maxX || y < minY || y > maxY) continue;
-
         // Skip pure background if it's blown-out white wall or pure black void
-        if ((r > 248 && g > 248 && b > 248) || (r < 8 && g < 8 && b < 8)) {
-          continue;
-        }
+        const isBackground = (r > 248 && g > 248 && b > 248) || (r < 8 && g < 8 && b < 8);
+        if (isBackground) continue;
 
         const hsl = rgbToHsl(r, g, b);
-        const classified = classifyColor(hsl);
-        const existing = colorBuckets.get(classified.name) || { count: 0, hex: classified.hex };
-        existing.count++;
-        colorBuckets.set(classified.name, existing);
-        totalClothingPixels++;
+
+        // Track bounding box of the physical garment
+        if (x >= minX && x <= maxX && y >= minY && y <= maxY) {
+          if (x < minGarmentX) minGarmentX = x;
+          if (x > maxGarmentX) maxGarmentX = x;
+          if (y < minGarmentY) minGarmentY = y;
+          if (y > maxGarmentY) maxGarmentY = y;
+
+          // Fill grid block for stain & color anomaly detection
+          const gx = Math.min(gridSize - 1, Math.floor(x / blockWidth));
+          const gy = Math.min(gridSize - 1, Math.floor(y / blockHeight));
+          gridLum[gy]![gx]! += luma;
+          gridHue[gy]![gx]! += hsl.h;
+          gridSat[gy]![gx]! += hsl.s;
+          gridCount[gy]![gx]! += 1;
+
+          const classified = classifyColor(hsl);
+          const existing = colorBuckets.get(classified.name) || { count: 0, hex: classified.hex };
+          existing.count++;
+          colorBuckets.set(classified.name, existing);
+          totalClothingPixels++;
+        }
       }
     }
 
@@ -283,54 +305,91 @@ export async function analyzeGarmentImage(source: string | File): Promise<Garmen
       .sort((a, b) => b.percentage - a.percentage);
 
     const primaryColor = sortedColors[0] || { name: 'Jet Black', hex: '#111827', percentage: 80 };
-    const secondaryColor = sortedColors.length > 1 && sortedColors[1]!.percentage >= 12
+    const secondaryColor = sortedColors.length > 1 && sortedColors[1]!.percentage >= 14
       ? sortedColors[1]
       : undefined;
 
     // 2. Localized Stain / Defect Detection
-    // Average block luminance matrix
+    // Real stains (food, coffee, grease, bleach) produce a localized CHROMATIC shift away from the garment base color.
+    // Normal fabric drape & folds only cause luminance variations (shadows) while maintaining consistent hue.
     for (let gy = 0; gy < gridSize; gy++) {
       for (let gx = 0; gx < gridSize; gx++) {
         const count = gridCount[gy]![gx]!;
         if (count > 0) {
           gridLum[gy]![gx] = gridLum[gy]![gx]! / count;
+          gridHue[gy]![gx] = gridHue[gy]![gx]! / count;
+          gridSat[gy]![gx] = gridSat[gy]![gx]! / count;
         }
       }
     }
 
-    // Check for high-contrast localized anomalies compared to immediate neighbors
-    let maxLocalAnomaly = 0;
+    let maxChromaticAnomaly = 0;
     let anomalyLocation = '';
+
     for (let gy = 2; gy < gridSize - 2; gy++) {
       for (let gx = 2; gx < gridSize - 2; gx++) {
-        const center = gridLum[gy]![gx]!;
-        // Average of surrounding 8 blocks
-        let neighborSum = 0;
-        let neighbors = 0;
+        const count = gridCount[gy]![gx]!;
+        if (count < 15) continue; // Skip edge/empty blocks
+
+        const centerHue = gridHue[gy]![gx]!;
+        const centerSat = gridSat[gy]![gx]!;
+        const centerLum = gridLum[gy]![gx]!;
+
+        // Average of valid neighboring garment blocks
+        let neighborHueSum = 0;
+        let neighborSatSum = 0;
+        let neighborLumSum = 0;
+        let validNeighbors = 0;
+
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
             if (dx === 0 && dy === 0) continue;
-            neighborSum += gridLum[gy + dy]![gx + dx]!;
-            neighbors++;
+            const nCount = gridCount[gy + dy]![gx + dx]!;
+            if (nCount >= 10) {
+              neighborHueSum += gridHue[gy + dy]![gx + dx]!;
+              neighborSatSum += gridSat[gy + dy]![gx + dx]!;
+              neighborLumSum += gridLum[gy + dy]![gx + dx]!;
+              validNeighbors++;
+            }
           }
         }
-        const neighborAvg = neighborSum / neighbors;
-        const diff = Math.abs(center - neighborAvg);
 
-        // Discard high diffs that are just garment boundaries (check if variance is localized)
-        if (diff > maxLocalAnomaly && center > 30 && center < 225) {
-          maxLocalAnomaly = diff;
-          const vPos = gy < gridSize / 3 ? 'upper chest/collar area' : gy < (gridSize * 2) / 3 ? 'mid-front panel' : 'lower hem region';
-          const hPos = gx < gridSize / 3 ? 'left side' : gx < (gridSize * 2) / 3 ? 'center' : 'right side';
-          anomalyLocation = `${vPos} (${hPos})`;
+        if (validNeighbors < 4) continue;
+
+        const avgNeighborHue = neighborHueSum / validNeighbors;
+        const avgNeighborSat = neighborSatSum / validNeighbors;
+        const avgNeighborLum = neighborLumSum / validNeighbors;
+
+        // Chromatic delta: hue distance wrapped at 360
+        let hueDiff = Math.abs(centerHue - avgNeighborHue);
+        if (hueDiff > 180) hueDiff = 360 - hueDiff;
+
+        const satDiff = Math.abs(centerSat - avgNeighborSat);
+        const lumDiff = Math.abs(centerLum - avgNeighborLum);
+
+        // A true stain has:
+        // 1. Color shift (hueDiff > 40° with saturation), e.g. yellow/brown stain on light cloth
+        // 2. Or bleach/loss of dye (satDiff > 45% while neighbor is saturated)
+        // 3. Or localized dark spot (lumDiff > 60 with satDiff > 25)
+        const isTrueStain = (hueDiff > 40 && centerSat > 20) ||
+                            (satDiff > 45 && avgNeighborSat > 30) ||
+                            (lumDiff > 65 && satDiff > 25);
+
+        if (isTrueStain) {
+          const score = hueDiff * 0.8 + satDiff * 0.6 + lumDiff * 0.4;
+          if (score > maxChromaticAnomaly) {
+            maxChromaticAnomaly = score;
+            const vPos = gy < gridSize / 3 ? 'upper chest/collar area' : gy < (gridSize * 2) / 3 ? 'mid-front panel' : 'lower hem region';
+            const hPos = gx < gridSize / 3 ? 'left side' : gx < (gridSize * 2) / 3 ? 'center' : 'right side';
+            anomalyLocation = `${vPos} (${hPos})`;
+          }
         }
       }
     }
 
-    // Calibrate stain detection
-    // True localized stains cause sharp localized deviations > 35 luminance steps on fabric
-    const hasStain = maxLocalAnomaly > 38;
-    const stainConfidence = Math.min(95, Math.max(30, Math.round(maxLocalAnomaly * 1.8)));
+    // Calibrated stain detection: clean clothes with natural folds will have maxChromaticAnomaly < 45
+    const hasStain = maxChromaticAnomaly > 50;
+    const stainConfidence = Math.min(95, Math.max(30, Math.round(maxChromaticAnomaly * 1.2)));
 
     const stainAnalysis: StainDetectionResult = hasStain
       ? {
@@ -342,44 +401,55 @@ export async function analyzeGarmentImage(source: string | File): Promise<Garmen
       : {
           hasStain: false,
           confidence: 0,
-          description: 'No stains, tears, or localized discoloration detected. Fabric weave is clean and uniform.',
+          description: 'No stains, spots, or flaws detected. Fabric weave is clean, uniform, and pristine.',
         };
 
-    // 3. Garment Silhouette & Classification
-    const aspectRatio = img.width / img.height;
-    let detectedType: ClothingType = 'shirt';
+    // 3. Garment Silhouette & Intelligent Classification
+    // Measure bounding box aspect ratio of the garment itself (width / height)
+    const garmentW = maxGarmentX > minGarmentX ? maxGarmentX - minGarmentX : width;
+    const garmentH = maxGarmentY > minGarmentY ? maxGarmentY - minGarmentY : height;
+    const garmentAspectRatio = garmentW / garmentH;
+
+    let detectedType: ClothingType = 'tshirt';
     let detectedCategory: Category = 'unisex';
 
-    // Heuristics based on color contrast, aspect ratio, and composition
     const colorNames = sortedColors.map((c) => c.name.toLowerCase());
-    const isDarkWithWhite = colorNames.some((c) => c.includes('black') || c.includes('maroon') || c.includes('navy')) &&
-                            colorNames.some((c) => c.includes('white') || c.includes('ivory') || c.includes('cream'));
+    const isFormalDark = (primaryColor.name.includes('Black') || primaryColor.name.includes('Charcoal')) &&
+                         colorNames.some((c) => c.includes('white') || c.includes('ivory'));
+    const isEthnicFestive = colorNames.some((c) => c.includes('maroon') || c.includes('gold') || c.includes('mustard') || c.includes('emerald'));
 
-    if (aspectRatio < 0.75) {
-      // Tall portrait garment: Kurta, Dress, Saree, or Suit
-      if (isDarkWithWhite || colorNames.some((c) => c.includes('gold') || c.includes('maroon') || c.includes('mustard'))) {
-        detectedType = 'kurta';
-        detectedCategory = 'men';
-      } else if (colorNames.some((c) => c.includes('pink') || c.includes('emerald') || c.includes('peach') || c.includes('lavender'))) {
+    // Classification decision tree
+    if (garmentAspectRatio < 0.60) {
+      // Very long silhouette (dress, saree, long kurta)
+      if (isEthnicFestive || colorNames.some((c) => c.includes('saree') || c.includes('silk'))) {
+        detectedType = 'saree';
+        detectedCategory = 'women';
+      } else if (colorNames.some((c) => c.includes('pink') || c.includes('peach') || c.includes('lavender'))) {
         detectedType = 'dress';
         detectedCategory = 'women';
-      } else if (primaryColor.name.includes('Black') || primaryColor.name.includes('Charcoal')) {
-        detectedType = 'suit';
-        detectedCategory = 'men';
       } else {
         detectedType = 'kurta';
         detectedCategory = 'unisex';
       }
+    } else if (garmentAspectRatio < 0.72 && isEthnicFestive) {
+      // Mid-length ethnic tunic with festive colors
+      detectedType = 'kurta';
+      detectedCategory = 'men';
+    } else if (isFormalDark && garmentAspectRatio >= 0.75) {
+      // Structured suit or blazer
+      detectedType = 'suit';
+      detectedCategory = 'men';
+    } else if (primaryColor.name.includes('Denim') || (primaryColor.name.includes('Navy') && garmentAspectRatio < 0.70)) {
+      detectedType = 'jeans';
+      detectedCategory = 'unisex';
+    } else if (primaryColor.name.includes('Camel') || primaryColor.name.includes('Rust') || primaryColor.name.includes('Tan')) {
+      detectedType = 'jacket';
+      detectedCategory = 'unisex';
     } else {
-      // Standard / square ratio: T-Shirt, Shirt, Jacket, or Jeans
-      if (primaryColor.name.includes('Blue') && (primaryColor.name.includes('Sky') || primaryColor.name.includes('Powder') || primaryColor.name.includes('Cobalt'))) {
+      // Standard casual top (T-shirt vs Collared Shirt)
+      // T-shirts are dominant for solid colors (Sky Blue, White, Black, Red, Olive) with standard proportions
+      if (primaryColor.percentage >= 60) {
         detectedType = 'tshirt';
-        detectedCategory = 'unisex';
-      } else if (primaryColor.name.includes('Indigo') || primaryColor.name.includes('Navy') && aspectRatio > 0.8) {
-        detectedType = 'tshirt';
-        detectedCategory = 'unisex';
-      } else if (primaryColor.name.includes('Rust') || primaryColor.name.includes('Camel') || primaryColor.name.includes('Beige')) {
-        detectedType = 'jacket';
         detectedCategory = 'unisex';
       } else {
         detectedType = 'shirt';

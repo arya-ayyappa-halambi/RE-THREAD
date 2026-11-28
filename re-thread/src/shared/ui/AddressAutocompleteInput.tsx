@@ -7,6 +7,7 @@ import {
 } from '@/shared/lib/geolocation';
 import { MapPin, Navigation, Loader2, Check } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { useUIStore } from '@/stores';
 
 export interface AddressAutocompleteInputProps {
   value: string;
@@ -79,7 +80,10 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
       onChange(addr, res.locality, res.pincode);
       setDetectedLocality(res.locality || null);
     } catch (err: any) {
-      alert(err.message || 'Could not fetch device location. Please allow permissions.');
+      useUIStore.getState().addToast({
+        type: 'warn',
+        message: err.message || 'Could not fetch device location. Please allow permissions.',
+      });
     } finally {
       setLocating(false);
     }
