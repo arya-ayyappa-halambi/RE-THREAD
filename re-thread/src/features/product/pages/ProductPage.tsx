@@ -135,7 +135,7 @@ export const ProductPage: React.FC = () => {
       </nav>
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-16">
-        <ProductGallery images={listing.images} title={listing.title} />
+        <ProductGallery images={listing.images} title={listing.title} type={listing.type} id={listing.id} />
         <div className="space-y-8">
           <ProductBuyBox listing={listing} seller={sellerProfile} />
           {listing.occasions.length > 0 && (

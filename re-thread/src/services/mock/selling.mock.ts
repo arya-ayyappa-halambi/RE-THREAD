@@ -50,8 +50,8 @@ export const sellingMock: SellingContract = {
       db.set('users', users);
     }
 
-    const mrp = data.mrp ?? 1999;
-    const price = data.price ?? 999;
+    const price = data.price && data.price > 0 ? data.price : 999;
+    const mrp = data.mrp && data.mrp > price ? data.mrp : price;
     const now = new Date().toISOString();
 
     const newListing: Listing & { isUserCreated?: boolean } = {

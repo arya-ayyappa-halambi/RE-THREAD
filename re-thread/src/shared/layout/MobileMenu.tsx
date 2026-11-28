@@ -5,6 +5,7 @@ import { X, Heart, ShoppingBag, User as UserIcon, Calendar, ArrowRight } from 'l
 import { useAuthStore } from '@/stores/auth.store';
 import { useWishlistStore } from '@/stores/wishlist.store';
 import { useCartStore } from '@/stores/cart.store';
+import { ReThreadLogo } from '@/shared/ui';
 
 export interface MobileMenuProps {
   open: boolean;
@@ -41,9 +42,10 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ open, onClose }) => {
         <Link
           to={ROUTES.HOME}
           onClick={onClose}
-          className="font-light tracking-[0.2em] text-lg uppercase text-ink"
+          className="inline-flex items-center gap-2 font-light tracking-[0.2em] text-lg uppercase text-ink"
         >
-          RE-thread
+          <ReThreadLogo size={20} className="text-ink shrink-0" />
+          <span>RE-THREAD</span>
         </Link>
         <button
           type="button"

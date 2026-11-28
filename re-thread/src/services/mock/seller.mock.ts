@@ -12,6 +12,13 @@ function getSellerContext() {
   return { session, seller, sellerId: seller?.id ?? session };
 }
 
+function matchesSeller(listing: Listing, ctx: { session: string; seller?: SellerProfile; sellerId: string }) {
+  if (listing.sellerId === ctx.sellerId) return true;
+  if (listing.sellerId === ctx.session) return true;
+  if (ctx.seller && (listing.sellerId === ctx.seller.id || listing.sellerId === ctx.seller.userId)) return true;
+  return false;
+}
+
 export const sellerMock: SellerContract = {
   async dashboard(): Promise<SellerDashboard> {
     await simulateLatency();
@@ -19,7 +26,7 @@ export const sellerMock: SellerContract = {
     if (!ctx) throw new AppError('not-authenticated', 'Must be signed in.');
 
     const listings = db.get<Listing[]>('listings') ?? [];
-    const myListings = listings.filter((l) => l.sellerId === ctx.sellerId);
+    const myListings = listings.filter((l) => matchesSeller(l, ctx));
     const orders = await this.orders();
     const rentals = await this.rentalsCalendar();
 
@@ -54,7 +61,7 @@ export const sellerMock: SellerContract = {
     const ctx = getSellerContext();
     if (!ctx) throw new AppError('not-authenticated', 'Must be signed in.');
     const listings = db.get<Listing[]>('listings') ?? [];
-    return listings.filter((l) => l.sellerId === ctx.sellerId);
+    return listings.filter((l) => matchesSeller(l, ctx));
   },
 
   async orders(): Promise<Order[]> {

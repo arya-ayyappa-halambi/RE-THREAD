@@ -96,23 +96,28 @@ export const ListingWizardPage: React.FC = () => {
         try {
           const res = await appraiseGarmentWithVlm(formData.images, formData.title);
           setAppraisal(res);
-          updateFields({
-            title: res.title,
-            brand: res.brand,
-            category: res.category,
-            type: res.type,
-            size: res.size,
-            condition: res.condition,
-            color: res.color,
-            fabric: res.fabric,
-            mrp: res.mrp,
-            price: formData.kind === 'rent' ? res.rent3DayPrice : res.resalePrice,
+          const fieldsToUpdate: Partial<ListingDraftData> = {
+            category: res.category || formData.category,
+            type: res.type || formData.type,
+            size: res.size || formData.size,
+            condition: res.condition || formData.condition,
             securityDeposit: res.securityDeposit,
-          });
-          addToast({
-            type: 'info',
-            message: `AI Appraised: ${res.brand} (${res.condition}, ${res.rating}★). Details & pricing auto-filled!`,
-          });
+          };
+          if (res.title) fieldsToUpdate.title = res.title;
+          if (res.brand) fieldsToUpdate.brand = res.brand;
+          if (res.color) fieldsToUpdate.color = res.color;
+          if (res.fabric) fieldsToUpdate.fabric = res.fabric;
+          if (res.mrp > 0) fieldsToUpdate.mrp = res.mrp;
+          if (res.resalePrice > 0 && !formData.price) {
+            fieldsToUpdate.price = formData.kind === 'rent' ? res.rent3DayPrice : res.resalePrice;
+          }
+          updateFields(fieldsToUpdate);
+          if (res.brand) {
+            addToast({
+              type: 'info',
+              message: `AI Appraised: ${res.brand} (${res.condition}, ${res.rating}★). Details auto-suggested!`,
+            });
+          }
         } catch {
           // ignore error
         } finally {

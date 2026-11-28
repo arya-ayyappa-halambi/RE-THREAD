@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { AuthStepCredentials } from '../components/AuthStepCredentials';
 import { AuthStepOtp } from '../components/AuthStepOtp';
 import { AuthStepTwoFactor } from '../components/AuthStepTwoFactor';
@@ -46,9 +46,30 @@ export const AuthPage: React.FC = () => {
       setFirebaseUid(user.id);
       setEmail(user.email);
       setFullName(user.name);
+
+      const isAlreadyOnboarded = Boolean(
+        user.onboardingComplete ||
+        (user.phone && user.address?.line1)
+      );
+
+      if (isAlreadyOnboarded) {
+        addToast({
+          type: 'success',
+          message: `Welcome back, ${user.name || 'Member'}!`,
+        });
+        if (user.role === 'admin') {
+          navigate(ROUTES.ADMIN_DASHBOARD);
+        } else if (user.sellerProfileId) {
+          navigate(ROUTES.SELLER_DASHBOARD);
+        } else {
+          navigate(ROUTES.USER_HOME);
+        }
+        return;
+      }
+
       setStep('onboarding');
       addToast({
-        type: 'success',
+        type: 'info',
         message: `Welcome ${user.name || user.email}! Please set up your delivery address and style preferences.`,
       });
     } catch (err: any) {
@@ -65,15 +86,58 @@ export const AuthPage: React.FC = () => {
     }
   };
 
-  const handleEmailSubmitted = (
+  const handleEmailSubmitted = async (
     submittedEmail: string,
-    _mode: 'login' | 'signup',
+    mode: 'login' | 'signup',
     extra?: { name?: string; accountType?: 'buyer' | 'seller' }
   ) => {
     setEmail(submittedEmail);
     if (extra?.name) setFullName(extra.name);
     if (extra?.accountType === 'seller') setIsSellerAccount(true);
-    setStep('otp');
+
+    if (mode === 'login') {
+      let existingUser: User | null = null;
+      const allUsers = db.get<User[]>('users') ?? [];
+      existingUser = allUsers.find((u) => u.email.toLowerCase() === submittedEmail.toLowerCase()) ?? null;
+
+      if (!existingUser && isFirebaseEnabled) {
+        try {
+          const q = query(collection(firestore, 'users'), where('email', '==', submittedEmail), limit(1));
+          const snap = await getDocs(q);
+          if (!snap.empty) {
+            existingUser = snap.docs[0]!.data() as User;
+          }
+        } catch {
+          // fallback
+        }
+      }
+
+      if (existingUser) {
+        setUser(existingUser);
+        const isAlreadyOnboarded = Boolean(
+          existingUser.onboardingComplete ||
+          (existingUser.phone && existingUser.address?.line1)
+        );
+
+        if (isAlreadyOnboarded) {
+          addToast({
+            type: 'success',
+            message: `Welcome back, ${existingUser.name}!`,
+          });
+          if (existingUser.role === 'admin') {
+            navigate(ROUTES.ADMIN_DASHBOARD);
+          } else if (existingUser.sellerProfileId) {
+            navigate(ROUTES.SELLER_DASHBOARD);
+          } else {
+            navigate(ROUTES.USER_HOME);
+          }
+          return;
+        }
+      }
+    }
+
+    // Direct transition to 2FA / onboarding without non-functional OTP blocking
+    setStep('2fa');
   };
 
   const handleOtpVerified = () => {
@@ -125,6 +189,7 @@ export const AuthPage: React.FC = () => {
       role: currentAuthUser?.role || 'user',
       sellerProfileId: isSellerAccount ? `seller-${generateId().slice(0, 6)}` : undefined,
       twoFactorEnabled,
+      onboardingComplete: true,
       interests: { occasions: data.occasions, categories: data.categories },
       createdAt: currentAuthUser?.createdAt || new Date().toISOString(),
     };
@@ -190,6 +255,7 @@ export const AuthPage: React.FC = () => {
 
         {step === '2fa' && (
           <AuthStepTwoFactor
+            email={email}
             onComplete={handleTwoFactorComplete}
             onSkip={handleTwoFactorSkip}
           />

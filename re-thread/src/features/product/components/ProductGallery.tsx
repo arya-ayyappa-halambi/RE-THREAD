@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { ImageWithFallback } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
+import { resolveListingImages } from '@/shared/lib/clothingImages';
+import type { ClothingType } from '@/shared/types';
 
 interface ProductGalleryProps {
   images: string[];
   title: string;
+  type?: ClothingType;
+  id?: string;
 }
 
-export const ProductGallery: React.FC<ProductGalleryProps> = ({ images, title }) => {
+export const ProductGallery: React.FC<ProductGalleryProps> = ({ images, title, type, id }) => {
   const [active, setActive] = useState(0);
-  const safeImages = images.length > 0 ? images : [''];
+  const safeImages = resolveListingImages(images, title, type, id);
 
   return (
     <div data-testid="product-gallery" className="flex flex-col sm:flex-row gap-3">

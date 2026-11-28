@@ -62,7 +62,7 @@ export const ProductBuyBox: React.FC<ProductBuyBoxProps> = ({ listing, seller })
       <div className="py-4 border-y border-line">
         <Price
           amount={listing.price}
-          mrp={listing.mrp}
+          mrp={listing.mrp && listing.mrp > listing.price ? listing.mrp : undefined}
           size="lg"
           data-testid="product-price"
         />

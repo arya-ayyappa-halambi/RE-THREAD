@@ -8,6 +8,7 @@ import { useUIStore } from '@/stores/ui.store';
 import { MegaMenu } from './MegaMenu';
 import { MobileMenu } from './MobileMenu';
 import { AccountDropdown } from './AccountDropdown';
+import { ReThreadLogo } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 
 export const Header: React.FC = () => {
@@ -106,9 +107,10 @@ export const Header: React.FC = () => {
           <Link
             to={ROUTES.HOME}
             data-testid="header-logo"
-            className="text-xl sm:text-2xl font-light tracking-[0.22em] uppercase text-ink hover:opacity-85 transition-opacity"
+            className="inline-flex items-center gap-2 text-xl sm:text-2xl font-light tracking-[0.22em] uppercase text-ink hover:opacity-85 transition-opacity"
           >
-            RE-thread
+            <ReThreadLogo size={22} className="text-ink shrink-0" />
+            <span>RE-THREAD</span>
           </Link>
         </div>
 

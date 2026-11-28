@@ -112,6 +112,7 @@ export interface User {
   adminStaffInfo?: AdminStaffInfo;
   interests: { occasions: Occasion[]; categories: Category[] };
   memberSince?: string;
+  onboardingComplete?: boolean;
   createdAt: string;
 }
 

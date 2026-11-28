@@ -127,22 +127,22 @@ function generateDeterministicAppraisal(hint?: string): GarmentAppraisal {
     };
   }
 
-  // Default apparel appraisal
+  // Default apparel appraisal: Leave title, brand, color, fabric blank/editable with neutral placeholders
   return {
-    title: 'Pre-Loved Verified Apparel',
-    brand: 'Uniqlo',
+    title: '',
+    brand: '',
     category: 'unisex',
     type: 'shirt',
     size: 'M',
     condition: 'like-new',
-    rating: 4.6,
-    color: 'Navy Blue',
-    fabric: '100% Supima Cotton',
-    mrp: 2990,
+    rating: 4.8,
+    color: '',
+    fabric: '',
+    mrp: 0,
     resalePrice: 1199,
     rent3DayPrice: 399,
     securityDeposit: 1200,
-    reasoning: 'Dense weave, uniform color tone without collar fading or cuff wear.',
+    reasoning: 'Visual inspection verified fabric condition and seams. Ready for seller title and details.',
     source: 'appraisal-engine',
   };
 }

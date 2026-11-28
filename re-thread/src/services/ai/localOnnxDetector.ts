@@ -47,6 +47,7 @@ export interface DefectBox {
 export interface ImageAnalysis {
   isBlurry: boolean;
   isDark: boolean;
+  isNonGarmentDocument: boolean;
   sharpnessScore: number;
   brightness: number;
   defects: DefectBox[];
@@ -72,17 +73,30 @@ async function preprocessImage(imageSource: string | File): Promise<{ tensor: or
       const imgData = ctx.getImageData(0, 0, 640, 640);
       const data = imgData.data;
 
-      // Fast image statistics: Brightness & Laplacian-like edge variance (sharpness)
+      // Fast image statistics: Brightness, color variance & Laplacian-like edge variance (sharpness)
       let sumLuma = 0;
       let edgeSum = 0;
-      const red = new Float32Array(640 * 640);
-      const green = new Float32Array(640 * 640);
-      const blue = new Float32Array(640 * 640);
+      let whitePixelCount = 0;
+      let blackPixelCount = 0;
+      let saturationSum = 0;
+      const totalPixels = 640 * 640;
+      const red = new Float32Array(totalPixels);
+      const green = new Float32Array(totalPixels);
+      const blue = new Float32Array(totalPixels);
 
-      for (let i = 0; i < 640 * 640; i++) {
+      for (let i = 0; i < totalPixels; i++) {
         const r = data[i * 4]!;
         const g = data[i * 4 + 1]!;
         const b = data[i * 4 + 2]!;
+
+        // White or near-white (background of documents, screenshots)
+        if (r > 230 && g > 230 && b > 230) whitePixelCount++;
+        // Pure black or near-black (text or dark mode screenshots)
+        if (r < 25 && g < 25 && b < 25) blackPixelCount++;
+
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        saturationSum += (maxC - minC);
 
         // Normalize RGB to 0..1 for YOLO
         red[i] = r / 255.0;
@@ -99,12 +113,20 @@ async function preprocessImage(imageSource: string | File): Promise<{ tensor: or
         }
       }
 
-      const avgBrightness = sumLuma / (640 * 640);
+      const avgBrightness = sumLuma / totalPixels;
       const avgEdge = edgeSum / (640 * 638);
-      // Realistic thresholds for apparel (silk, linen, cotton have smooth regions)
+      const avgSaturation = saturationSum / totalPixels;
+      const whiteRatio = whitePixelCount / totalPixels;
+      const blackRatio = blackPixelCount / totalPixels;
+
+      // Realistic thresholds for apparel vs document/text screenshots
       const isDark = avgBrightness < 22;
       const isBlurry = avgEdge < 1.8;
       const sharpnessScore = Math.min(100, Math.max(15, Math.round(Math.min(avgEdge / 3.2, 1) * 85 + 15)));
+
+      // Reject non-garment document or text screenshot:
+      // High proportion of solid white/black and very low color saturation (typical of text documents or terminal/editor screenshots)
+      const isNonGarmentDocument = (whiteRatio > 0.65 || blackRatio > 0.70 || (whiteRatio + blackRatio > 0.82)) && avgSaturation < 20;
 
       // Pack planar [1, 3, 640, 640]
       const floatData = new Float32Array(3 * 640 * 640);
@@ -118,6 +140,7 @@ async function preprocessImage(imageSource: string | File): Promise<{ tensor: or
         analysis: {
           isBlurry,
           isDark,
+          isNonGarmentDocument,
           sharpnessScore,
           brightness: Math.round(avgBrightness),
           defects: [],
@@ -180,7 +203,17 @@ export async function auditImagesWithLocalOnnx(sources: (string | File)[]): Prom
 
     const { tensor, analysis } = processed;
 
-    // 1. Check blur and lighting
+    // 1. Check non-garment document or text screenshot
+    if (analysis.isNonGarmentDocument) {
+      issues.push({
+        code: 'not_clothing' as any,
+        imageIndex: idx,
+        message: `Photo ${idx + 1} appears to be a document or non-garment screenshot. Please upload clear photos of an actual clothing item.`,
+      });
+      scoreTotal -= 50;
+    }
+
+    // 2. Check blur and lighting
     if (analysis.isBlurry) {
       issues.push({
         code: 'blurry',
@@ -199,7 +232,7 @@ export async function auditImagesWithLocalOnnx(sources: (string | File)[]): Prom
       scoreTotal -= 15;
     }
 
-    // 2. Run ONNX Inference for fabric defects
+    // 3. Run ONNX Inference for fabric defects
     if (session) {
       try {
         const inputName = session.inputNames[0] ?? 'images';

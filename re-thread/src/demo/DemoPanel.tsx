@@ -47,16 +47,18 @@ export const DemoPanel: React.FC = () => {
 
   return (
     <>
-      {/* Floating Trigger Pill */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        data-testid="demo-panel-toggle"
-        className="fixed bottom-20 md:bottom-6 left-4 z-40 bg-ink text-paper text-xs uppercase tracking-widest px-3 py-2 flex items-center gap-2 shadow-xl border border-line hover:bg-ink-soft select-none font-medium"
-      >
-        <Settings2 className="h-3.5 w-3.5" />
-        <span>Demo: {PERSONAS[persona]?.name.split(' ')[0]}</span>
-      </button>
+      {/* Floating Trigger Pill - Only rendered if explicitly enabled via environment variable */}
+      {import.meta.env.VITE_ENABLE_DEMO_DRAWER === 'true' && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          data-testid="demo-panel-toggle"
+          className="fixed bottom-20 md:bottom-6 left-4 z-40 bg-ink text-paper text-xs uppercase tracking-widest px-3 py-2 flex items-center gap-2 shadow-xl border border-line hover:bg-ink-soft select-none font-medium"
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+          <span>Demo: {PERSONAS[persona]?.name.split(' ')[0]}</span>
+        </button>
+      )}
 
       {/* Drawer Panel */}
       {open && (

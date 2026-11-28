@@ -20,6 +20,19 @@ const SAMPLE_PHOTOS = [
   'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?auto=format&fit=crop&w=600&h=800&q=80',
 ];
 
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      resolve(reader.result as string);
+    };
+    reader.onerror = () => {
+      resolve(URL.createObjectURL(file));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
   images,
   onChange,
@@ -44,19 +57,20 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
 
     setUploadingCdn(true);
     try {
-      // Upload directly to Cloudinary CDN for permanent image URLs
-      const uploadedUrls = await Promise.all(
+      // Convert to persistent Data URLs or upload to Cloudinary for permanent hosting
+      const convertedUrls = await Promise.all(
         selected.map(async (file) => {
           try {
-            return await uploadToCloudinary(file);
+            const cloudUrl = await uploadToCloudinary(file);
+            if (cloudUrl && cloudUrl.startsWith('http')) return cloudUrl;
           } catch (err) {
-            console.warn('Cloudinary upload warning, falling back to local preview:', err);
-            return URL.createObjectURL(file);
+            console.warn('Cloudinary upload notice, using persistent Data URL:', err);
           }
+          return await fileToDataUrl(file);
         })
       );
 
-      const combined = [...images, ...uploadedUrls].slice(0, 5);
+      const combined = [...images, ...convertedUrls].slice(0, 5);
       onChange(combined);
       await runAiCheck(combined, selected);
     } finally {
@@ -67,7 +81,7 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
   const handleRemovePhoto = (idx: number) => {
     const next = images.filter((_, i) => i !== idx);
     onChange(next);
-    if (next.length < 3) onAiResultChange(null);
+    if (next.length === 0) onAiResultChange(null);
   };
 
   const runAiCheck = async (photos: string[], directFiles?: File[]) => {
@@ -104,19 +118,19 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
             <Camera className="w-4 h-4 text-ink" /> Garment Photos (1 to 5 Photos)
           </h3>
           <p className="text-[11px] text-muted mt-0.5">
-            Upload at least 1 clear photo. Front, back, and care label photos help our AI verify authentic condition.
+            Upload clear photos. Front, back, and care label photos help our AI verify authentic condition.
           </p>
         </div>
         <div className="flex items-center gap-2">
           {uploadingCdn ? (
             <span className="text-[10px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded flex items-center gap-1 border border-purple-200">
               <Loader2 className="w-3 h-3 animate-spin text-purple-600" />
-              Uploading to Cloudinary...
+              Processing Images...
             </span>
           ) : (
             <span className="text-[10px] font-mono text-blue-700 bg-blue-50 px-2 py-0.5 rounded flex items-center gap-1 border border-blue-200">
               <Cloud className="w-3 h-3 text-blue-600" />
-              Cloudinary CDN
+              Cloud Storage & CDN
             </span>
           )}
           <span className="text-xs font-mono text-muted">{images.length}/5 uploaded</span>
@@ -170,12 +184,17 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
           {images.map((img, idx) => (
             <div key={idx} className="relative aspect-[3/4] bg-mist border border-line overflow-hidden group">
-              <img src={img} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+              <img
+                src={img}
+                alt={`Garment photo ${idx + 1}`}
+                className="w-full h-full object-cover"
+              />
               <button
                 type="button"
                 onClick={() => handleRemovePhoto(idx)}
                 data-testid={`remove-photo-btn-${idx}`}
-                className="absolute top-1 right-1 w-5 h-5 bg-ink text-paper rounded-full flex items-center justify-center opacity-80 hover:opacity-100"
+                className="absolute top-1 right-1 w-5 h-5 bg-ink text-paper rounded-full flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity"
+                title="Remove photo"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -239,47 +258,41 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
               ) : (
                 <>
                   <AlertTriangle className="w-4 h-4 text-danger" />
-                  <span className="font-medium text-danger uppercase tracking-wider">Quality Notice</span>
+                  <span className="font-medium text-ink uppercase tracking-wider">AI Check Flagged Issues</span>
                   <Badge variant="danger" size="sm">Score: {aiResult.score}%</Badge>
-                  {isAcknowledged && <Badge variant="warn" size="sm">Flaws Disclosed</Badge>}
                 </>
               )}
             </div>
             <span className="text-[10px] font-mono text-muted">Local ONNX YOLOv8 Active</span>
           </div>
 
-          {aiResult.status === 'pass' && (
-            <p className="text-[11px] text-muted pt-1">
+          {aiResult.issues.length === 0 ? (
+            <p className="text-[11px] text-muted">
               Garment fabric condition, lighting, and optical sharpness verified on-device. No severe flaws found.
             </p>
-          )}
-
-          {aiResult.status === 'flagged' && aiResult.issues.length > 0 && (
-            <div className="pt-2 border-t border-danger/20 space-y-2">
-              <p className="font-medium text-danger text-[11px] uppercase tracking-wider">Detected Items:</p>
-              <ul className="list-disc pl-5 space-y-0.5 text-ink">
+          ) : (
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[11px] font-medium text-danger">The following items require attention:</p>
+              <ul className="list-disc list-inside space-y-1 text-[11px] text-ink">
                 {aiResult.issues.map((issue, i) => (
-                  <li key={i} data-testid={`ai-issue-${issue.code}`}>
-                    <span className="font-medium capitalize">{issue.code.replace('-', ' ')}:</span> {issue.message}
-                  </li>
+                  <li key={i}>{issue.message}</li>
                 ))}
               </ul>
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-line/50">
-                <p className="text-[11px] text-muted">
-                  Replace flagged photos with clearer ones, or disclose known pre-loved wear to continue.
-                </p>
-                {onAcknowledge && !isAcknowledged && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onAcknowledge}
-                    className="text-xs shrink-0"
-                  >
-                    Disclose Flaws & Proceed
-                  </Button>
-                )}
-              </div>
+              {aiResult.status === 'flagged' && onAcknowledge && (
+                <div className="pt-2">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isAcknowledged}
+                      onChange={onAcknowledge}
+                      data-testid="ai-acknowledge-checkbox"
+                    />
+                    <span className="text-[11px] text-muted">
+                      I acknowledge these items and have disclosed them honestly in the garment description.
+                    </span>
+                  </label>
+                </div>
+              )}
             </div>
           )}
         </div>

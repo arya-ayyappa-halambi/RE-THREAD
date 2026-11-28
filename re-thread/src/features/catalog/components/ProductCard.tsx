@@ -5,7 +5,7 @@ import { useWishlistStore } from '@/stores/wishlist.store';
 import { Price } from '@/shared/ui';
 import type { Listing } from '@/shared/types';
 import { cn } from '@/shared/lib/cn';
-import { getAppropriateImage } from '@/shared/lib/clothingImages';
+import { resolveListingImages, getAppropriateImage } from '@/shared/lib/clothingImages';
 
 export interface ProductCardProps {
   listing: Listing;
@@ -24,18 +24,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const isWishlisted = hasListing(listing.id);
 
   const resolveImage = useCallback(() => {
-    const raw = listing.images?.[0];
-    if (
-      !raw ||
-      raw.includes('picsum.photos') ||
-      raw.includes('photo-1590735213920-68192a487bc2') ||
-      raw.includes('photo-1551488831-00ddcb6c6bd3') ||
-      raw.includes('photo-1507003211169-0a1dd7228f2d')
-    ) {
-      return getAppropriateImage(listing.title, listing.type);
-    }
-    return raw;
-  }, [listing.images, listing.title, listing.type]);
+    return resolveListingImages(listing.images, listing.title, listing.type, listing.id)[0]!;
+  }, [listing.images, listing.title, listing.type, listing.id]);
 
   const [imgSrc, setImgSrc] = useState(resolveImage);
 
@@ -120,7 +110,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="flex items-center justify-between pt-1">
           <Price
             amount={listing.price}
-            mrp={listing.mrp}
+            mrp={listing.mrp && listing.mrp > listing.price ? listing.mrp : undefined}
             rentalPeriod={listing.kind === 'rent' ? '/ 3 days' : undefined}
             size="sm"
           />

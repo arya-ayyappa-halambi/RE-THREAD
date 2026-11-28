@@ -101,7 +101,7 @@ export const RentDetailPage: React.FC = () => {
   return (
     <div data-testid="rent-detail-page" className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-16">
-        <ProductGallery images={listing.images} title={listing.title} />
+        <ProductGallery images={listing.images} title={listing.title} type={listing.type} id={listing.id} />
 
         <RentBuyBox
           listing={listing}

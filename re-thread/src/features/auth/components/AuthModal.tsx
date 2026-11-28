@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Modal } from '@/shared/ui';
 import { AuthStepCredentials } from './AuthStepCredentials';
 import { AuthStepOtp } from './AuthStepOtp';
@@ -55,6 +55,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setUser(user);
       setFirebaseUid(user.id);
       setEmail(user.email);
+
+      const isAlreadyOnboarded = Boolean(
+        user.onboardingComplete ||
+        (user.phone && user.address?.line1)
+      );
+
+      if (isAlreadyOnboarded) {
+        onOpenChange(false);
+        onSuccess?.();
+        if (user.role === 'admin') {
+          navigate(ROUTES.ADMIN_DASHBOARD);
+        } else if (user.sellerProfileId) {
+          navigate(ROUTES.SELLER_DASHBOARD);
+        } else {
+          navigate(ROUTES.USER_HOME);
+        }
+        return;
+      }
+
       setStep('onboarding');
     } catch (err: any) {
       console.warn('Google sign-in error:', err);
@@ -63,14 +82,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleEmailSubmitted = (submittedEmail: string, mode: 'login' | 'signup') => {
+  const handleEmailSubmitted = async (submittedEmail: string, mode: 'login' | 'signup') => {
     setEmail(submittedEmail);
     if (mode === 'login') {
-      // Direct returning user path
-      setStep('otp');
-    } else {
-      setStep('otp');
+      let existingUser: User | null = null;
+      const allUsers = db.get<User[]>('users') ?? [];
+      existingUser = allUsers.find((u) => u.email.toLowerCase() === submittedEmail.toLowerCase()) ?? null;
+
+      if (!existingUser && isFirebaseEnabled) {
+        try {
+          const q = query(collection(firestore, 'users'), where('email', '==', submittedEmail), limit(1));
+          const snap = await getDocs(q);
+          if (!snap.empty) {
+            existingUser = snap.docs[0]!.data() as User;
+          }
+        } catch {
+          // fallback
+        }
+      }
+
+      if (existingUser) {
+        setUser(existingUser);
+        const isAlreadyOnboarded = Boolean(
+          existingUser.onboardingComplete ||
+          (existingUser.phone && existingUser.address?.line1)
+        );
+
+        if (isAlreadyOnboarded) {
+          onOpenChange(false);
+          onSuccess?.();
+          if (existingUser.role === 'admin') {
+            navigate(ROUTES.ADMIN_DASHBOARD);
+          } else if (existingUser.sellerProfileId) {
+            navigate(ROUTES.SELLER_DASHBOARD);
+          } else {
+            navigate(ROUTES.USER_HOME);
+          }
+          return;
+        }
+      }
     }
+
+    setStep('2fa');
   };
 
   const handleOtpVerified = () => {
@@ -121,6 +174,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       },
       role: currentAuthUser?.role || 'user',
       twoFactorEnabled,
+      onboardingComplete: true,
       interests: { occasions: data.occasions, categories: data.categories },
       createdAt: currentAuthUser?.createdAt || new Date().toISOString(),
     };
@@ -182,6 +236,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {step === '2fa' && (
           <AuthStepTwoFactor
+            email={email}
             onComplete={handleTwoFactorComplete}
             onSkip={handleTwoFactorSkip}
           />

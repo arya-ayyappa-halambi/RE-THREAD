@@ -12,8 +12,7 @@ export interface ListingPricingStepProps {
 
 export const ListingPricingStep: React.FC<ListingPricingStepProps> = ({ data, onChange, appraisal }) => {
   const isRent = data.kind === 'rent';
-  const mrp = data.mrp ?? 2499;
-  const price = data.price ?? 999;
+  const price = data.price && data.price > 0 ? data.price : 999;
   const feeRate = data.returnPolicyEnabled ? 0.08 : 0.12;
   const earningsEstimate = Math.round(price * (1 - feeRate));
 
@@ -47,12 +46,16 @@ export const ListingPricingStep: React.FC<ListingPricingStepProps> = ({ data, on
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs uppercase tracking-wider text-muted font-medium mb-1">
-                Original MRP (₹) *
+                Original MRP (₹) <span className="normal-case text-muted font-normal">(Optional — only if discounted)</span>
               </label>
               <input
                 type="number"
-                value={mrp}
-                onChange={(e) => onChange({ mrp: Number(e.target.value) })}
+                placeholder="Leave blank if selling at original price"
+                value={data.mrp && data.mrp > 0 ? data.mrp : ''}
+                onChange={(e) => {
+                  const val = e.target.value === '' ? 0 : Number(e.target.value);
+                  onChange({ mrp: val });
+                }}
                 data-testid="pricing-mrp-input"
                 className="w-full bg-paper border border-line p-2.5 text-xs text-ink font-mono focus:outline-none focus:border-ink"
               />
