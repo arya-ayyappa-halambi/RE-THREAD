@@ -5,6 +5,7 @@
 import * as ort from 'onnxruntime-web';
 import type { AiCheckResult } from '@/shared/types';
 import { log } from '@/shared/lib/logger';
+import { analyzeGarmentImage, type GarmentVisionAnalysis } from './garmentVisionExtractor';
 
 const MODEL_PATH = '/models/garment_defect_detector.onnx';
 let sessionPromise: Promise<ort.InferenceSession | null> | null = null;
@@ -258,6 +259,24 @@ export async function auditImagesWithLocalOnnx(sources: (string | File)[]): Prom
     }
   }
 
+  // 4. Run Computer Vision Attribute & Stain Analysis on primary garment photo
+  let vision: GarmentVisionAnalysis | undefined;
+  if (sources.length > 0) {
+    try {
+      vision = await analyzeGarmentImage(sources[0]!);
+      if (vision.stainAnalysis.hasStain) {
+        issues.push({
+          code: 'defective' as any,
+          imageIndex: 0,
+          message: vision.stainAnalysis.description,
+        });
+        scoreTotal -= 20;
+      }
+    } catch (e) {
+      log.warn('onnx', 'Garment vision analysis error', e);
+    }
+  }
+
   const finalScore = Math.max(20, Math.min(98, scoreTotal));
   const isFlagged = issues.length > 0 && finalScore < 80;
 
@@ -266,5 +285,6 @@ export async function auditImagesWithLocalOnnx(sources: (string | File)[]): Prom
     score: finalScore,
     issues,
     checkedAt: new Date().toISOString(),
+    detected: vision,
   };
 }

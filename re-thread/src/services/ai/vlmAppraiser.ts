@@ -4,6 +4,7 @@
  */
 import { log } from '@/shared/lib/logger';
 import type { Category, ClothingType, Condition } from '@/shared/types';
+import { analyzeGarmentImage } from './garmentVisionExtractor';
 
 export interface GarmentAppraisal {
   title: string;
@@ -61,15 +62,46 @@ async function toBase64(source: string | File): Promise<string | null> {
 }
 
 /**
- * Fallback appraiser when Ollama is offline or model is still loading.
- * Ensures the seller demo is always 100% reliable and instantaneous.
+ * Fallback visual appraiser using client-side canvas pixel analysis.
+ * Identifies colors, fabric, silhouette, and stains/flaws from uploaded photos.
  */
-function generateDeterministicAppraisal(hint?: string): GarmentAppraisal {
+async function generateDeterministicAppraisal(source?: string | File, hint?: string): Promise<GarmentAppraisal> {
+  if (source) {
+    try {
+      const vision = await analyzeGarmentImage(source);
+      const colorStr = vision.secondaryColor
+        ? `${vision.primaryColor.name} & ${vision.secondaryColor.name}`
+        : vision.primaryColor.name;
+
+      return {
+        title: vision.suggestedTitle,
+        brand: 'Independent Brand',
+        category: vision.detectedCategory,
+        type: vision.detectedType,
+        size: 'M',
+        condition: vision.recommendedCondition,
+        rating: vision.stainAnalysis.hasStain ? 4.5 : 4.9,
+        color: colorStr,
+        fabric: vision.suggestedFabric,
+        mrp: vision.suggestedMrp,
+        resalePrice: vision.suggestedResalePrice,
+        rent3DayPrice: Math.round(vision.suggestedResalePrice * 0.35),
+        securityDeposit: Math.round(vision.suggestedResalePrice * 1.5),
+        reasoning: vision.stainAnalysis.hasStain
+          ? `Visual inspection identified ${colorStr} garment with ${vision.stainAnalysis.description}`
+          : `Visual inspection verified ${colorStr} garment: ${vision.stainAnalysis.description}`,
+        source: 'appraisal-engine',
+      };
+    } catch (e) {
+      log.warn('vlm', 'Visual analysis error in appraisal fallback', e);
+    }
+  }
+
   const lower = (hint || '').toLowerCase();
 
   if (lower.includes('kurta') || lower.includes('saree') || lower.includes('ethnic') || lower.includes('chanderi')) {
     return {
-      title: 'Handspun Chanderi Silk Festive Kurta',
+      title: 'Handspun Festive Kurta',
       brand: 'FabIndia',
       category: 'women',
       type: 'kurta',
@@ -83,46 +115,6 @@ function generateDeterministicAppraisal(hint?: string): GarmentAppraisal {
       rent3DayPrice: 499,
       securityDeposit: 1500,
       reasoning: 'Authentic zari borders and clean handspun texture with zero stitch pulling or dye bleeding.',
-      source: 'appraisal-engine',
-    };
-  }
-
-  if (lower.includes('tuxedo') || lower.includes('suit') || lower.includes('formal') || lower.includes('lapel')) {
-    return {
-      title: 'Raymond Classic Peak Lapel Italian Wool Tuxedo',
-      brand: 'Raymond',
-      category: 'men',
-      type: 'tuxedo',
-      size: 'XL',
-      condition: 'like-new',
-      rating: 4.9,
-      color: 'Midnight Black',
-      fabric: '100% Italian Merino Wool',
-      mrp: 14999,
-      resalePrice: 4999,
-      rent3DayPrice: 1599,
-      securityDeposit: 5000,
-      reasoning: 'Pristine satin peak lapels, tailored lining intact, and zero shoulder creasing.',
-      source: 'appraisal-engine',
-    };
-  }
-
-  if (lower.includes('blazer') || lower.includes('jacket') || lower.includes('linen')) {
-    return {
-      title: 'Zara Oversized Structured Linen Blazer',
-      brand: 'Zara',
-      category: 'women',
-      type: 'jacket',
-      size: 'M',
-      condition: 'like-new',
-      rating: 4.7,
-      color: 'Oatmeal Beige',
-      fabric: '100% European Linen',
-      mrp: 4990,
-      resalePrice: 1899,
-      rent3DayPrice: 699,
-      securityDeposit: 2000,
-      reasoning: 'Natural linen slub preserved, buttons secure, crisp lapel structure.',
       source: 'appraisal-engine',
     };
   }
@@ -154,14 +146,15 @@ export async function appraiseGarmentWithVlm(
   imageSources: (string | File)[],
   hintTitle?: string
 ): Promise<GarmentAppraisal> {
-  if (imageSources.length === 0) {
-    return generateDeterministicAppraisal(hintTitle);
+  const primarySource = imageSources[0];
+  if (!primarySource) {
+    return await generateDeterministicAppraisal(undefined, hintTitle);
   }
 
   try {
-    const base64 = await toBase64(imageSources[0]!);
+    const base64 = await toBase64(primarySource);
     if (!base64) {
-      return generateDeterministicAppraisal(hintTitle);
+      return await generateDeterministicAppraisal(primarySource, hintTitle);
     }
 
     log.info('vlm', `Appraising garment using local VLM (${MODEL_NAME} / ${FALLBACK_MODEL_NAME})...`);
@@ -231,8 +224,9 @@ Respond ONLY with JSON matching this exact structure:
 
         if (parsed.brand && parsed.resalePrice) {
           log.info('vlm', `VLM appraisal succeeded from model ${modelToTry}`, parsed);
+          const fallbackAppraisal = await generateDeterministicAppraisal(primarySource, hintTitle);
           return {
-            title: parsed.title || generateDeterministicAppraisal(hintTitle).title,
+            title: parsed.title || fallbackAppraisal.title,
             brand: parsed.brand || 'Unbranded',
             category: (['women', 'men', 'unisex'].includes(parsed.category) ? parsed.category : 'unisex') as Category,
             type: (parsed.type || 'shirt') as ClothingType,
@@ -254,9 +248,9 @@ Respond ONLY with JSON matching this exact structure:
       }
     }
 
-    return generateDeterministicAppraisal(hintTitle);
+    return await generateDeterministicAppraisal(primarySource, hintTitle);
   } catch (err) {
     log.error('vlm', 'Appraisal failed, using fallback engine', err);
-    return generateDeterministicAppraisal(hintTitle);
+    return await generateDeterministicAppraisal(primarySource, hintTitle);
   }
 }

@@ -157,6 +157,7 @@ export interface AiCheckResult {
     message: string;
   }[];
   checkedAt: string;
+  detected?: any;
 }
 
 export interface RentalTerms {

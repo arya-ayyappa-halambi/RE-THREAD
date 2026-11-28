@@ -4,6 +4,7 @@ import { simulateLatency } from './latency';
 import { useDemoStore } from '@/stores/demo.store';
 import { checkImagesWithGroq, isTestEnv } from '../ai/groqAiCheck';
 import { auditImagesWithLocalOnnx } from '../ai/localOnnxDetector';
+import { analyzeGarmentImage } from '../ai/garmentVisionExtractor';
 import { log } from '@/shared/lib/logger';
 
 export const aiCheckMock: AiCheckContract = {
@@ -79,12 +80,22 @@ export const aiCheckMock: AiCheckContract = {
       }
     });
 
+    let detected;
+    if (files.length > 0 && typeof window !== 'undefined') {
+      try {
+        detected = await analyzeGarmentImage(files[0]!);
+      } catch {
+        // ignore
+      }
+    }
+
     if (issues.length > 0) {
       return {
         status: 'flagged',
         score: 55,
         issues,
         checkedAt: new Date().toISOString(),
+        detected,
       };
     }
 
@@ -93,6 +104,7 @@ export const aiCheckMock: AiCheckContract = {
       score: 88 + (files.length % 10),
       issues: [],
       checkedAt: new Date().toISOString(),
+      detected,
     };
   },
 };

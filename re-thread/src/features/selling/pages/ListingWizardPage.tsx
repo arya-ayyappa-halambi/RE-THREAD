@@ -92,11 +92,12 @@ export const ListingWizardPage: React.FC = () => {
         try {
           const res = await appraiseGarmentWithVlm(formData.images, formData.title);
           setAppraisal(res);
+          const detected = aiResult?.detected;
           const fieldsToUpdate: Partial<ListingDraftData> = {
-            category: res.category || formData.category,
-            type: res.type || formData.type,
+            category: res.category || detected?.detectedCategory || formData.category,
+            type: res.type || detected?.detectedType || formData.type,
             size: res.size || formData.size,
-            condition: res.condition || formData.condition,
+            condition: res.condition || detected?.recommendedCondition || formData.condition,
             securityDeposit: res.securityDeposit,
           };
           if (res.title) fieldsToUpdate.title = res.title;
@@ -107,13 +108,14 @@ export const ListingWizardPage: React.FC = () => {
           if (res.resalePrice > 0 && !formData.price) {
             fieldsToUpdate.price = formData.kind === 'rent' ? res.rent3DayPrice : res.resalePrice;
           }
-          updateFields(fieldsToUpdate);
-          if (res.brand) {
-            addToast({
-              type: 'info',
-              message: `AI Appraised: ${res.brand} (${res.condition}, ${res.rating}★). Details auto-suggested!`,
-            });
+          if (!formData.description) {
+            fieldsToUpdate.description = `Authentic pre-loved ${res.title || 'garment'}. Fabric: ${res.fabric || 'Quality blend'}. Carefully maintained and clean. Ready for immediate dispatch.`;
           }
+          updateFields(fieldsToUpdate);
+          addToast({
+            type: 'info',
+            message: `AI Identified: ${res.color} ${res.type} (${res.condition}). Details auto-suggested & editable!`,
+          });
         } catch {
           // ignore error
         } finally {

@@ -307,6 +307,51 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
               )}
             </div>
           )}
+
+          {/* AI Identified Attributes: Color, Stains, Type, Fabric */}
+          {aiResult.detected && (
+            <div className="mt-3 pt-3 border-t border-line/60 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                <span>AI Vision Identified Attributes</span>
+                <span className="text-[10px] font-normal text-muted lowercase">(editable in Step 3)</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="p-2 bg-paper/90 border border-line rounded flex items-center justify-between">
+                  <span className="text-muted">Detected Color:</span>
+                  <span className="font-medium text-ink flex items-center gap-1.5">
+                    <span
+                      className="w-3 h-3 rounded-full border border-black/20"
+                      style={{ backgroundColor: aiResult.detected.primaryColor?.hex || '#111' }}
+                    />
+                    {aiResult.detected.secondaryColor
+                      ? `${aiResult.detected.primaryColor?.name} & ${aiResult.detected.secondaryColor?.name}`
+                      : aiResult.detected.primaryColor?.name || 'Multi-Color'}
+                  </span>
+                </div>
+                <div className="p-2 bg-paper/90 border border-line rounded flex items-center justify-between">
+                  <span className="text-muted">Garment Type:</span>
+                  <span className="font-medium text-ink capitalize">
+                    {aiResult.detected.detectedType} ({aiResult.detected.detectedCategory})
+                  </span>
+                </div>
+                <div className="p-2 bg-paper/90 border border-line rounded flex items-center justify-between col-span-1 sm:col-span-2">
+                  <span className="text-muted">Stain & Cleanliness Audit:</span>
+                  <span className={`font-medium flex items-center gap-1 ${aiResult.detected.stainAnalysis?.hasStain ? 'text-amber-700' : 'text-emerald-700'}`}>
+                    {aiResult.detected.stainAnalysis?.hasStain ? (
+                      <>⚠️ {aiResult.detected.stainAnalysis?.description}</>
+                    ) : (
+                      <>✨ 100% Clean — No stains or marks detected</>
+                    )}
+                  </span>
+                </div>
+                <div className="p-2 bg-paper/90 border border-line rounded flex items-center justify-between col-span-1 sm:col-span-2">
+                  <span className="text-muted">Suggested Fabric:</span>
+                  <span className="font-medium text-ink">{aiResult.detected.suggestedFabric}</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
