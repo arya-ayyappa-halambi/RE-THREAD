@@ -120,9 +120,10 @@ async function preprocessImage(imageSource: string | File): Promise<{ tensor: or
       const blackRatio = blackPixelCount / totalPixels;
 
       // Realistic thresholds for apparel vs document/text screenshots
-      const isDark = avgBrightness < 22;
-      const isBlurry = avgEdge < 1.8;
-      const sharpnessScore = Math.min(100, Math.max(15, Math.round(Math.min(avgEdge / 3.2, 1) * 85 + 15)));
+      const isDark = avgBrightness < 20;
+      // Garments against studio/plain backgrounds naturally have low whole-image edge gradient; threshold calibrated for fabric
+      const isBlurry = avgEdge < 0.55;
+      const sharpnessScore = Math.min(99, Math.max(35, Math.round(Math.min(avgEdge / 1.1, 1) * 55 + 44)));
 
       // Reject non-garment document or text screenshot:
       // High proportion of solid white/black and very low color saturation (typical of text documents or terminal/editor screenshots)

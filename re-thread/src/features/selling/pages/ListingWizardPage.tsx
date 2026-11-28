@@ -13,7 +13,7 @@ import { appraiseGarmentWithVlm, type GarmentAppraisal } from '@/services/ai/vlm
 import { ArrowLeft, ArrowRight, Check, AlertTriangle, Layers, Sparkles } from 'lucide-react';
 
 const STEPS = ['Mode', 'Photos & AI', 'Garment Details', 'Pricing & Returns', 'Review & Publish'];
-const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft_v2';
+const DRAFT_STORAGE_KEY = 'rt:seller_wizard_draft_v5';
 
 const DEFAULT_DRAFT: ListingDraftData = {
   kind: 'sale',
@@ -46,25 +46,21 @@ export const ListingWizardPage: React.FC = () => {
 
   const [formData, setFormData] = useState<ListingDraftData>(() => {
     try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Discard old mock drafts with hardcoded /mock/ URLs
-        if (parsed.images?.some((img: string) => img.includes('/mock/'))) {
-          localStorage.removeItem(DRAFT_STORAGE_KEY);
-          return DEFAULT_DRAFT;
-        }
-        return parsed;
+      // Purge any legacy drafts so sellers always start with a clean dropzone
+      for (let i = 1; i <= 10; i++) {
+        localStorage.removeItem(`rt:seller_wizard_draft_v${i}`);
       }
-    } catch { /* fallback */ }
+      localStorage.removeItem('rt:seller_wizard_draft');
+    } catch { /* ignore */ }
     return DEFAULT_DRAFT;
   });
 
+  // Ensure clean state on mount
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(formData));
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch { /* ignore */ }
-  }, [formData]);
+  }, []);
 
   const updateFields = (fields: Partial<ListingDraftData>) => {
     setFormData((prev) => ({ ...prev, ...fields }));

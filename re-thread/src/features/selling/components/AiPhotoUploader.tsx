@@ -266,19 +266,31 @@ export const AiPhotoUploader: React.FC<AiPhotoUploaderProps> = ({
             <span className="text-[10px] font-mono text-muted">Local ONNX YOLOv8 Active</span>
           </div>
 
-          {aiResult.issues.length === 0 ? (
-            <p className="text-[11px] text-muted">
-              Garment fabric condition, lighting, and optical sharpness verified on-device. No severe flaws found.
-            </p>
+          {aiResult.status === 'pass' ? (
+            <div className="space-y-1">
+              <p className="text-[11px] text-muted">
+                Garment fabric condition, lighting, and optical sharpness verified on-device. No severe flaws found.
+              </p>
+              {aiResult.issues.length > 0 && (
+                <div className="pt-1.5 border-t border-ok/20">
+                  <span className="text-[10px] uppercase tracking-wider text-muted font-mono">Suggestions for best buyer response:</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-[11px] text-muted mt-0.5">
+                    {aiResult.issues.map((issue, i) => (
+                      <li key={i}>{issue.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="space-y-1.5 pt-1">
               <p className="text-[11px] font-medium text-danger">The following items require attention:</p>
-              <ul className="list-disc list-inside space-y-1 text-[11px] text-ink">
+              <ul className="list-disc list-inside space-y-1 text-[11px] text-danger">
                 {aiResult.issues.map((issue, i) => (
                   <li key={i}>{issue.message}</li>
                 ))}
               </ul>
-              {aiResult.status === 'flagged' && onAcknowledge && (
+              {onAcknowledge && (
                 <div className="pt-2">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
