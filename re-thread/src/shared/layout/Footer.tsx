@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Mail } from 'lucide-react';
 import { useUIStore } from '@/stores/ui.store';
 
 export const Footer: React.FC = () => {
@@ -24,7 +24,7 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 pb-12 border-b border-line text-left">
           {/* Column 1: Account */}
-          <div className="md:col-span-2">
+          <div className="md:col-span-3 lg:col-span-2">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
               Account
             </h4>
@@ -52,15 +52,15 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 2: Company */}
-          <div className="md:col-span-3 lg:col-span-2">
+          {/* Column 2: Company & Stories */}
+          <div className="md:col-span-3 lg:col-span-3">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
               Company
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
                 <Link to={`${ROUTES.STORIES}?tag=Impact`} className="hover:text-ink transition-colors">
-                  Our Impact
+                  Our Impact & Sustainability
                 </Link>
               </li>
               <li>
@@ -75,43 +75,56 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to={ROUTES.SELLER_DASHBOARD} className="hover:text-ink transition-colors">
-                  Seller Hub
+                  Seller Hub & Boutique Dashboard
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 3: Standards & Help */}
+          {/* Column 3: Get Help (Fixed & Fully Functional) */}
           <div className="md:col-span-3 lg:col-span-3">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
-              Standards & Help
+              Get Help
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
-                <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
-                  AI Verification System
-                </Link>
-              </li>
-              <li>
                 <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
-                  Help Center & FAQ
+                  Help Center &amp; FAQ
                 </Link>
               </li>
               <li>
                 <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
-                  Return Policy & Rental Terms
+                  Return Policy (3-Day Fit Guarantee)
+                </Link>
+              </li>
+              <li>
+                <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
+                  Rental Terms &amp; Security Escrow
+                </Link>
+              </li>
+              <li>
+                <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
+                  AI Verification Architecture
                 </Link>
               </li>
               <li>
                 <Link to={ROUTES.SUPPORT_NEW} className="hover:text-ink transition-colors">
-                  Report a Grievance
+                  Report a Grievance (Resolution Center)
                 </Link>
+              </li>
+              <li className="pt-1">
+                <a
+                  href="mailto:hello@re-thread.in"
+                  className="inline-flex items-center gap-1.5 text-ink hover:underline font-mono text-[11px]"
+                >
+                  <Mail className="w-3.5 h-3.5 text-muted" /> hello@re-thread.in
+                </a>
               </li>
             </ul>
           </div>
 
           {/* Column 4: Newsletter Email Capture */}
-          <div className="md:col-span-6 lg:col-span-5">
+          <div className="md:col-span-3 lg:col-span-4">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-2">
               Stay in the loop
             </h4>
@@ -144,6 +157,9 @@ export const Footer: React.FC = () => {
                 </button>
               </form>
             )}
+            <p className="text-[11px] text-muted mt-2 font-mono">
+              Bengaluru, Karnataka · Peer-to-Peer Wardrobes
+            </p>
           </div>
         </div>
 
@@ -173,4 +189,3 @@ export const Footer: React.FC = () => {
     </footer>
   );
 };
-

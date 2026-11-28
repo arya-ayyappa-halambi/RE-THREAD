@@ -1,10 +1,39 @@
 import React, { Suspense } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, useRouteError } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
 import { PublicLayout } from './layouts/PublicLayout';
 import { SellerLayout } from './layouts/SellerLayout';
 import { AdminLayout } from './layouts/AdminLayout';
 import { PageSkeleton } from './PageSkeleton';
+
+function RouteErrorBoundary() {
+  const error = useRouteError();
+  console.error('Route error caught by boundary:', error);
+
+  // If this is a chunk load failure or stale MIME error, auto-reload once to fetch fresh assets
+  if (typeof window !== 'undefined' && error instanceof Error) {
+    const msg = error.message.toLowerCase();
+    if (msg.includes('mime type') || msg.includes('dynamically imported') || msg.includes('failed to fetch')) {
+      window.location.reload();
+      return null;
+    }
+  }
+
+  return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <h2 className="text-xl font-light uppercase tracking-wider text-ink">Marketplace Updated</h2>
+      <p className="text-xs text-muted max-w-md">
+        A new version of RE-Thread was published. Click below to load the latest marketplace view.
+      </p>
+      <button
+        onClick={() => window.location.reload()}
+        className="px-4 py-2 bg-ink text-paper text-xs uppercase tracking-wider font-medium hover:bg-ink-soft transition-colors"
+      >
+        Refresh Application
+      </button>
+    </div>
+  );
+}
 
 const LandingPage = React.lazy(() => import('@/features/catalog/pages/LandingPage'));
 const AuthPage = React.lazy(() => import('@/features/auth/pages/AuthPage'));
@@ -57,42 +86,44 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.HOME,
     element: <PublicLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: wrap(LandingPage) },
       { path: ROUTES.AUTH, element: wrap(AuthPage) },
-      { path: ROUTES.USER_HOME, element: wrap(HomePage) },
+      { path: ROUTES.KITCHEN_SINK, element: wrap(KitchenSinkPage) },
+      { path: 'home', element: wrap(HomePage) },
       { path: ROUTES.BROWSE, element: wrap(BrowsePage) },
-      { path: ROUTES.BROWSE_CATEGORY, element: wrap(BrowsePage) },
       { path: ROUTES.SEARCH, element: wrap(SearchPage) },
       { path: ROUTES.PRODUCT, element: wrap(ProductPage) },
-      { path: ROUTES.RENT, element: wrap(RentPage) },
-      { path: ROUTES.RENT_DETAIL, element: wrap(RentDetailPage) },
       { path: ROUTES.WISHLIST, element: wrap(WishlistPage) },
       { path: ROUTES.CART, element: wrap(CartPage) },
+      { path: ROUTES.OFFERS, element: wrap(OffersPage) },
       { path: ROUTES.CHECKOUT, element: wrap(CheckoutPage) },
       { path: ROUTES.ORDERS, element: wrap(OrdersPage) },
       { path: ROUTES.ORDER_DETAIL, element: wrap(OrderDetailPage) },
+      { path: ROUTES.RENT, element: wrap(RentPage) },
+      { path: ROUTES.RENT_DETAIL, element: wrap(RentDetailPage) },
       { path: ROUTES.RENTALS, element: wrap(MyRentalsPage) },
       { path: ROUTES.RENTAL_DETAIL, element: wrap(RentalDetailPage) },
-      { path: ROUTES.OFFERS, element: wrap(OffersPage) },
       { path: ROUTES.SELL, element: wrap(SellPage) },
       { path: ROUTES.SELL_NEW, element: wrap(ListingWizardPage) },
+      { path: ROUTES.PROFILE, element: wrap(ProfilePage) },
       { path: ROUTES.SELLER_PROFILE, element: wrap(PublicSellerPage) },
       { path: ROUTES.SUPPORT, element: wrap(SupportTicketsPage) },
       { path: ROUTES.SUPPORT_NEW, element: wrap(NewTicketPage) },
       { path: ROUTES.SUPPORT_DETAIL, element: wrap(TicketDetailPage) },
-      { path: ROUTES.PROFILE, element: wrap(ProfilePage) },
       { path: ROUTES.STORIES, element: wrap(StoriesPage) },
       { path: ROUTES.STORY_DETAIL, element: wrap(StoryDetailPage) },
       { path: ROUTES.PRIVACY, element: wrap(PrivacyPolicyPage) },
       { path: ROUTES.TERMS, element: wrap(TermsOfServicePage) },
       { path: ROUTES.VERIFICATION_STANDARDS, element: wrap(VerificationStandardsPage) },
-      { path: ROUTES.KITCHEN_SINK, element: wrap(KitchenSinkPage) },
+      { path: '*', element: wrap(NotFoundPage) },
     ],
   },
   {
     path: ROUTES.SELLER_DASHBOARD,
     element: <SellerLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: wrap(SellerOverviewPage) },
       { path: ROUTES.SELLER_LISTINGS, element: wrap(SellerListingsPage) },
@@ -104,8 +135,9 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: ROUTES.ADMIN,
+    path: ROUTES.ADMIN_DASHBOARD,
     element: <AdminLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: wrap(AdminDashboardPage) },
       { path: ROUTES.ADMIN_USERS, element: wrap(AdminUsersPage) },
@@ -113,9 +145,5 @@ export const router = createBrowserRouter([
       { path: ROUTES.ADMIN_LISTINGS, element: wrap(AdminListingsPage) },
       { path: ROUTES.ADMIN_COMPLAINTS, element: wrap(AdminComplaintsPage) },
     ],
-  },
-  {
-    path: '*',
-    element: wrap(NotFoundPage),
   },
 ]);
