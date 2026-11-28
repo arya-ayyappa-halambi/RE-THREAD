@@ -1,4 +1,10 @@
 {
+  "name": "re-thread-root",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix re-thread run build",
+    "deploy": "npm --prefix re-thread run deploy"
+  },
   "devDependencies": {
     "@types/node": "^26.6.6"
   }
