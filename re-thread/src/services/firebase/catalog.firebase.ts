@@ -18,6 +18,7 @@ import type {
 } from '../contracts/catalog.contract';
 import type { Listing, Bundle, Review, Condition } from '@/shared/types';
 import { catalogMock } from '../mock/catalog.mock';
+import { deduplicateListings } from '@/shared/lib/clothingImages';
 
 function countBy<T extends string>(arr: T[]): { value: T; count: number }[] {
   const counts = new Map<T, number>();
@@ -101,18 +102,8 @@ export const catalogFirebase: CatalogContract = {
       if (params.kind) items = items.filter((l) => l.kind === params.kind);
       if (params.returnable) items = items.filter((l) => l.returnPolicy.enabled);
 
-      // Strict deduplication by Title and primary image URL
-      const seenTitles = new Set<string>();
-      const seenImages = new Set<string>();
-      items = items.filter((l) => {
-        const titleKey = l.title.toLowerCase().trim();
-        const imgKey = l.images?.[0] || '';
-        if (seenTitles.has(titleKey)) return false;
-        if (imgKey && seenImages.has(imgKey)) return false;
-        seenTitles.add(titleKey);
-        if (imgKey) seenImages.add(imgKey);
-        return true;
-      });
+      // Strict deduplication of items and photography
+      items = deduplicateListings(items);
 
       const sort = params.sort ?? 'recommended';
       items.sort((a, b) => {
@@ -185,16 +176,16 @@ export const catalogFirebase: CatalogContract = {
 
       // Local listings (which contain user uploaded items AND fresh refresh drops at the very front) TAKE TOP PRIORITY!
       const localListings = mockFeeds.freshFromSellers;
-      const mergedListings = [
+      const mergedListings = deduplicateListings([
         ...localListings,
-        ...firestoreListings.filter((f) => !localListings.some((m) => m.id === f.id)),
-      ];
+        ...firestoreListings,
+      ]);
 
       return {
         freshFromSellers: mergedListings.slice(0, 12),
-        forYou: mockFeeds.forYou.length > 0 ? mockFeeds.forYou : mergedListings.slice(0, 8),
-        trending: [...mergedListings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
-        rentSpotlight: mergedListings.filter((l) => l.kind === 'rent').slice(0, 8),
+        forYou: deduplicateListings(mockFeeds.forYou.length > 0 ? mockFeeds.forYou : mergedListings).slice(0, 8),
+        trending: deduplicateListings([...mergedListings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8),
+        rentSpotlight: deduplicateListings(mergedListings.filter((l) => l.kind === 'rent')).slice(0, 8),
         bundles: mockFeeds.bundles,
       };
     } catch {
@@ -207,7 +198,7 @@ export const catalogFirebase: CatalogContract = {
     try {
       const col = collection(firestore, 'listings');
       const snap = await getDocs(col);
-      if (snap.empty) return mockForYou;
+      if (snap.empty) return deduplicateListings(mockForYou).slice(0, 8);
 
       const firestoreListings = snap.docs
         .map((d) => d.data() as Listing)
@@ -221,12 +212,12 @@ export const catalogFirebase: CatalogContract = {
       });
 
       // Local recommendations (including fresh drops and user uploads) take priority!
-      return [
+      return deduplicateListings([
         ...mockForYou,
-        ...matchedFirestore.filter((f) => !mockForYou.some((m) => m.id === f.id)),
-      ].slice(0, 8);
+        ...matchedFirestore,
+      ]).slice(0, 8);
     } catch {
-      return mockForYou;
+      return deduplicateListings(mockForYou).slice(0, 8);
     }
   },
 

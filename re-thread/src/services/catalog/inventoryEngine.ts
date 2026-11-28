@@ -8,6 +8,7 @@ import { generateCode } from '@/shared/lib/id';
 import { db } from '../mock/db';
 import { firestore, isFirebaseEnabled } from '../firebase/config';
 import { doc, setDoc } from 'firebase/firestore';
+import { deduplicateListings } from '@/shared/lib/clothingImages';
 
 export interface GarmentTemplate {
   title: string;
@@ -662,12 +663,12 @@ export function autoInjectRefreshDrop(): Listing | null {
     // 2. Newly generated fresh drop (immediate arrival on refresh)
     // 3. Up to 2 recent demo drops
     // 4. Base curated catalog (capped at 24)
-    const updated = [
+    const updated = deduplicateListings([
       ...userUploadedListings,
       freshDrop,
       ...filteredDemoDrops,
       ...filteredBaseListings.slice(0, 24),
-    ];
+    ]);
 
     db.set('listings', updated);
 
@@ -710,7 +711,7 @@ export async function dropNewDemoProducts(count = 2): Promise<Listing[]> {
   );
   const otherListings = currentListings.filter((l) => !userListings.some((u) => u.id === l.id));
 
-  db.set('listings', [...userListings, ...newlyCreated, ...otherListings.slice(0, 20)]);
+  db.set('listings', deduplicateListings([...userListings, ...newlyCreated, ...otherListings.slice(0, 20)]));
 
   // Dispatch custom window event so all UI components update live
   if (typeof window !== 'undefined') {

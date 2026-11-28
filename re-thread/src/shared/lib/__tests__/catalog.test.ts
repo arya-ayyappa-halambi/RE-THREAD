@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { VERIFIED_SELLER_BOOST } from '@/config/constants';
+import { deduplicateListings, resolveListingImages, inferClothingType } from '../clothingImages';
+import type { Listing } from '@/shared/types';
 
 interface MockItem {
   id: string;
@@ -65,6 +67,62 @@ describe('Catalog Search, Filter & Recommended Sort Boost', () => {
   it('filters by returns availability', () => {
     const returnable = filterAndSort(sampleItems, { returnable: true });
     expect(returnable.map((i) => i.id)).toEqual(['2', '1']);
+  });
+});
+
+describe('Catalog Strict Deduplication & Category-Accurate Photography', () => {
+  const dummyListing = (id: string, title: string, images: string[], type: any = 'shirt'): Listing => ({
+    id,
+    code: `RT-${id}`,
+    kind: 'sale',
+    sellerId: 'seller-1',
+    title,
+    description: 'Test garment',
+    category: 'women',
+    type,
+    brand: 'Zara',
+    tags: ['test'],
+    occasions: ['brunch'],
+    size: 'M',
+    condition: 'like-new',
+    fabric: 'Cotton',
+    color: 'White',
+    images,
+    price: 999,
+    status: 'live',
+    locality: 'Indiranagar',
+    popularity: 90,
+    createdAt: new Date().toISOString(),
+    returnPolicy: { enabled: true, windowDays: 3 },
+  });
+
+  it('eliminates duplicate items with the same title or ID', () => {
+    const list: Listing[] = [
+      dummyListing('1', 'Nike Ribbed Knit Wool Blend Cardigan', ['https://images.unsplash.com/photo-1']),
+      dummyListing('2', 'Zara Satin Cowl Neck Evening Camisole', ['https://images.unsplash.com/photo-2']),
+      dummyListing('3', 'Nike Ribbed Knit Wool Blend Cardigan', ['https://images.unsplash.com/photo-1']),
+      dummyListing('4', 'Zara Satin Cowl Neck Evening Camisole', ['https://images.unsplash.com/photo-2']),
+    ];
+
+    const deduplicated = deduplicateListings(list);
+    expect(deduplicated.length).toBe(2);
+    expect(deduplicated[0]?.title).toBe('Nike Ribbed Knit Wool Blend Cardigan');
+    expect(deduplicated[1]?.title).toBe('Zara Satin Cowl Neck Evening Camisole');
+  });
+
+  it('corrects mismatched stock photos (e.g. saree photo on a kurta item)', () => {
+    const sareeUrl = 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=700&h=933&q=85';
+    const resolved = resolveListingImages([sareeUrl], 'Puma Handspun Cotton Straight Cut Kurta', 'kurta', 'puma-1');
+
+    // The saree URL should be rejected and replaced with a valid kurta photo from the kurta pool
+    expect(resolved[0]).not.toBe(sareeUrl);
+    expect(inferClothingType('Puma Handspun Cotton Straight Cut Kurta')).toBe('kurta');
+  });
+
+  it('preserves genuine user-uploaded photos (Data URLs and Cloudinary)', () => {
+    const dataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRg...';
+    const resolved = resolveListingImages([dataUrl], 'Vintage Jacket', 'jacket');
+    expect(resolved[0]).toBe(dataUrl);
   });
 });
 

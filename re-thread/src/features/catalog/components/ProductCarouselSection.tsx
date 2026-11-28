@@ -4,6 +4,7 @@ import { ROUTES } from '@/config/routes';
 import { Carousel } from '@/shared/ui';
 import { ProductCard } from './ProductCard';
 import type { Listing } from '@/shared/types';
+import { deduplicateListings } from '@/shared/lib/clothingImages';
 
 export interface ProductCarouselSectionProps {
   listings: Listing[];
@@ -22,7 +23,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
   viewAllHref = ROUTES.BROWSE,
   testId = 'fresh-from-sellers-section',
 }) => {
-  const displayListings = listings.slice(0, 8);
+  const displayListings = deduplicateListings(listings).slice(0, 8);
 
   return (
     <section className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12 sm:py-16 text-left select-none" data-testid={testId}>

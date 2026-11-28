@@ -12,6 +12,7 @@ import { simulateLatency } from './latency';
 import { db } from './db';
 import { log } from '@/shared/lib/logger';
 import { VERIFIED_SELLER_BOOST } from '@/config/constants';
+import { deduplicateListings } from '@/shared/lib/clothingImages';
 
 const NS = 'catalog';
 
@@ -103,6 +104,9 @@ export const catalogMock: CatalogContract = {
       return true;
     });
 
+    // Strict deduplication of items and photography
+    items = deduplicateListings(items);
+
     // Sorting
     const sort = params.sort ?? 'recommended';
     items.sort((a, b) => {
@@ -175,13 +179,14 @@ export const catalogMock: CatalogContract = {
       (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya', 'seller-rohan', 'seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo-house', 'seller-festive-closet'].includes(l.sellerId) && !l.sellerId.endsWith('-boutique'))
     );
     const nonUser = allLive.filter((l) => !userUploaded.some((u) => u.id === l.id));
-    const listings = [...userUploaded, ...nonUser];
+    const rawListings = [...userUploaded, ...nonUser];
+    const listings = deduplicateListings(rawListings);
     const bundles = db.get<Bundle[]>('bundles') ?? [];
     return {
       freshFromSellers: listings.slice(0, 10),
       forYou: listings.slice(0, 8),
-      trending: [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8),
-      rentSpotlight: listings.filter((l) => l.kind === 'rent').slice(0, 8),
+      trending: deduplicateListings([...rawListings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8),
+      rentSpotlight: deduplicateListings(rawListings.filter((l) => l.kind === 'rent')).slice(0, 8),
       bundles: bundles.slice(0, 6),
     };
   },
@@ -195,7 +200,7 @@ export const catalogMock: CatalogContract = {
     const hasSize = Boolean(activity.preferredSize);
 
     if (!hasCategory && !hasBrand && !hasOccasion && !hasSize) {
-      return [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8);
+      return deduplicateListings([...listings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8);
     }
 
     const matched = listings.filter(
@@ -220,10 +225,10 @@ export const catalogMock: CatalogContract = {
           (activity.preferredSize && b.size === activity.preferredSize ? 3 : 0);
         return bScore - aScore;
       });
-      return matched.slice(0, 8);
+      return deduplicateListings(matched).slice(0, 8);
     }
 
-    return [...listings].sort((a, b) => b.popularity - a.popularity).slice(0, 8);
+    return deduplicateListings([...listings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8);
   },
 
   async similarByImage(file: File): Promise<Listing[]> {

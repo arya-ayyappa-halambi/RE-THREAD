@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { ProductCard } from './ProductCard';
 import { Carousel, Skeleton } from '@/shared/ui';
 import { Sparkles } from 'lucide-react';
+import { deduplicateListings } from '@/shared/lib/clothingImages';
 
 export const ForYouSection: React.FC = () => {
   const [items, setItems] = useState<Listing[]>([]);
@@ -29,7 +30,7 @@ export const ForYouSection: React.FC = () => {
 
     catalog.forYou(signals)
       .then((res) => {
-        setItems(res);
+        setItems(deduplicateListings(res));
       })
       .catch(() => {})
       .finally(() => {
@@ -111,7 +112,7 @@ export const ForYouSection: React.FC = () => {
           slideClassName="flex-[0_0_80%] sm:flex-[0_0_45%] md:flex-[0_0_30%] lg:flex-[0_0_25%]"
           data-testid="for-you-carousel"
         >
-          {items.map((listing) => (
+          {deduplicateListings(items).slice(0, 8).map((listing) => (
             <div key={listing.id}>
               <div className="mb-2 px-2 py-1 bg-paper border border-line text-[10px] font-mono uppercase tracking-wider text-muted truncate">
                 {getReasonCaption(listing)}
