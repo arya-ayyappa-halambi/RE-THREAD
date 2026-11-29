@@ -12,6 +12,7 @@ export interface ListingDraftData {
   color?: string;
   price?: number;
   mrp?: number;
+  status?: Listing['status'];
   images?: string[];
   tags?: string[];
   occasions?: string[];
@@ -36,6 +37,7 @@ export interface SellingContract {
   saveDraft(data: ListingDraftData): Promise<Listing>;
   createListing(data: ListingDraftData): Promise<Listing>;
   updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing>;
+  deleteListing(id: string): Promise<void>;
   setStatus(id: string, status: Listing['status']): Promise<Listing>;
   createBundle(listingIds: string[], bundlePrice: number, title: string): Promise<Bundle>;
 }

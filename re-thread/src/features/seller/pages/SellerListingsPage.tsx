@@ -6,13 +6,15 @@ import { Badge, Button, EmptyState, Skeleton } from '@/shared/ui';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
 import { useUIStore } from '@/stores/ui.store';
-import { PlusCircle, Pause, Play, Trash2 } from 'lucide-react';
+import { PlusCircle, Pause, Play, Trash2, Edit } from 'lucide-react';
+import { EditListingModal } from '@/features/selling/components/EditListingModal';
 
 export const SellerListingsPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useUIStore();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editingListing, setEditingListing] = useState<Listing | null>(null);
   const [filter, setFilter] = useState<'all' | 'live' | 'sold' | 'rented' | 'paused'>('all');
 
   useEffect(() => {
@@ -32,6 +34,19 @@ export const SellerListingsPage: React.FC = () => {
       addToast({ type: 'info', message: `Listing marked as ${nextStatus}.` });
     } catch {
       addToast({ type: 'error', message: 'Could not update listing status.' });
+    }
+  };
+
+  const handleDeleteListing = async (item: Listing) => {
+    const confirmed = window.confirm(`Permanently remove "${item.title}" from your closet?`);
+    if (!confirmed) return;
+    try {
+      await sellingService.deleteListing(item.id);
+      setListings((p) => p.filter((l) => l.id !== item.id));
+      addToast({ type: 'info', message: `Listing "${item.title}" permanently removed.` });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not delete listing.';
+      addToast({ type: 'error', message: msg });
     }
   };
 
@@ -98,6 +113,15 @@ export const SellerListingsPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 pt-2 sm:pt-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingListing(item)}
+                  data-testid={`edit-listing-btn-${item.id}`}
+                >
+                  <Edit className="w-3.5 h-3.5 mr-1" /> Edit
+                </Button>
+
                 {item.status !== 'sold' && (
                   <Button
                     variant="outline"
@@ -119,10 +143,7 @@ export const SellerListingsPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setListings((p) => p.filter((l) => l.id !== item.id));
-                    addToast({ type: 'info', message: 'Listing removed from store.' });
-                  }}
+                  onClick={() => handleDeleteListing(item)}
                   data-testid={`delete-listing-btn-${item.id}`}
                 >
                   <Trash2 className="w-3.5 h-3.5 text-danger" />
@@ -132,6 +153,15 @@ export const SellerListingsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <EditListingModal
+        open={Boolean(editingListing)}
+        onOpenChange={(o) => { if (!o) setEditingListing(null); }}
+        listing={editingListing}
+        onListingUpdated={(up) => {
+          setListings((p) => p.map((l) => (l.id === up.id ? up : l)));
+        }}
+      />
     </div>
   );
 };

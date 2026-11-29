@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { catalog, seller as sellerService } from '@/services';
+import { catalog, seller as sellerService, selling as sellingService } from '@/services';
 import type { Listing, SellerProfile, Review } from '@/shared/types';
 import { useActivityStore } from '@/stores/activity.store';
 import { useCartStore } from '@/stores/cart.store';
@@ -10,8 +10,9 @@ import { ErrorState, Skeleton, Button } from '@/shared/ui';
 import { formatINR } from '@/shared/lib/format';
 import { GUEST_PRODUCT_VIEW_LIMIT } from '@/config/constants';
 import { ROUTES } from '@/config/routes';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, Edit, Trash2, ShieldCheck, Lock } from 'lucide-react';
 import { AuthModal } from '@/features/auth/components/AuthModal';
+import { EditListingModal } from '@/features/selling/components/EditListingModal';
 import { ProductGallery } from '../components/ProductGallery';
 import { ProductBuyBox } from '../components/ProductBuyBox';
 import { SellerCard } from '../components/SellerCard';
@@ -31,6 +32,8 @@ export const ProductPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const { track } = useActivityStore();
   const { items: cartItems, addItem } = useCartStore();
@@ -88,6 +91,35 @@ export const ProductPage: React.FC = () => {
 
   const inCart = cartItems.some((i) => i.listingId === id);
 
+  const isOwner = Boolean(
+    user &&
+    listing &&
+    (listing.sellerId === user.id ||
+      listing.sellerId === user.sellerProfileId ||
+      listing.sellerId === `seller-${user.id}` ||
+      sellerProfile?.userId === user.id)
+  );
+  const isAdmin = user?.role === 'admin';
+  const canManageListing = isOwner || isAdmin;
+
+  const handleDeleteListing = async () => {
+    if (!listing) return;
+    const confirmed = window.confirm(`Are you sure you want to permanently remove "${listing.title}" from RE-Thread?`);
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      await sellingService.deleteListing(listing.id);
+      addToast({ type: 'info', message: `Listing "${listing.title}" has been deleted.` });
+      navigate(isOwner ? ROUTES.SELLER_LISTINGS : ROUTES.BROWSE);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not delete listing.';
+      addToast({ type: 'error', message: msg });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleStickyAdd = () => {
     if (!listing || inCart) return;
     addItem({ listingId: listing.id, sellerId: listing.sellerId, price: listing.price });
@@ -136,7 +168,65 @@ export const ProductPage: React.FC = () => {
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-16">
         <ProductGallery images={listing.images} title={listing.title} type={listing.type} id={listing.id} />
-        <div className="space-y-8">
+        <div className="space-y-6">
+          {/* Owner & Admin Management Bar */}
+          {canManageListing && (
+            <div
+              data-testid="listing-management-banner"
+              className="p-4 bg-paper border border-ink/30 shadow-none space-y-3"
+            >
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  {isAdmin && !isOwner ? (
+                    <span className="px-2 py-0.5 bg-ink text-paper text-[10px] font-mono uppercase tracking-widest flex items-center gap-1 font-medium">
+                      <ShieldCheck className="w-3 h-3" /> Admin Moderator
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-ink text-paper text-[10px] font-mono uppercase tracking-widest flex items-center gap-1 font-medium">
+                      Your Listing
+                    </span>
+                  )}
+                  <span className={`px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider border font-medium ${
+                    listing.status === 'live' ? 'border-ok text-ok bg-green-50' : 'border-line text-muted bg-mist'
+                  }`}>
+                    {listing.status}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditModalOpen(true)}
+                    data-testid="manage-edit-listing-btn"
+                    className="text-xs flex items-center gap-1.5"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    <span>Edit Garment</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={deleting}
+                    onClick={handleDeleteListing}
+                    data-testid="manage-delete-listing-btn"
+                    className="text-xs text-danger hover:border-danger flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-danger" />
+                    <span>Delete</span>
+                  </Button>
+                </div>
+              </div>
+
+              {isAdmin && !isOwner && (
+                <p className="text-[11px] text-muted flex items-start sm:items-center gap-1.5 font-mono pt-2 border-t border-line">
+                  <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+                  <span>Admin rule: You can edit garment metadata or remove this listing. The seller's price (₹{listing.price}) is protected.</span>
+                </p>
+              )}
+            </div>
+          )}
+
           <ProductBuyBox listing={listing} seller={sellerProfile} />
           {listing.occasions.length > 0 && (
             <div>
@@ -185,6 +275,12 @@ export const ProductPage: React.FC = () => {
       </div>
 
       <AuthModal open={authModalOpen} onOpenChange={setAuthModalOpen} />
+      <EditListingModal
+        open={editModalOpen}
+        onOpenChange={setEditModalOpen}
+        listing={listing}
+        onListingUpdated={(updated) => setListing(updated)}
+      />
     </div>
   );
 };

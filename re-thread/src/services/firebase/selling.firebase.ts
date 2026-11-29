@@ -1,4 +1,4 @@
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { firestore, sanitizeForFirestore } from './config';
 import type { SellingContract, ListingDraftData } from '../contracts/selling.contract';
 import type { Listing, SellerProfile } from '@/shared/types';
@@ -55,6 +55,19 @@ export const sellingFirebase: SellingContract = {
       log.warn('sellingFirebase', 'Failed to update listing in Firestore', err);
     }
     return listing;
+  },
+
+  async deleteListing(id: string): Promise<void> {
+    // 1. Enforce permission check and delete from local mock db
+    await sellingMock.deleteListing(id);
+
+    // 2. Delete document from Cloud Firestore
+    try {
+      await deleteDoc(doc(firestore, 'listings', id));
+      log.info('sellingFirebase', `✨ Successfully deleted listing ${id} from Cloud Firestore!`);
+    } catch (err) {
+      log.warn('sellingFirebase', 'Failed to delete listing from Firestore', err);
+    }
   },
 
   async setStatus(id: string, status: Listing['status']): Promise<Listing> {

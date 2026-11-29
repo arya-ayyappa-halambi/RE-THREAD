@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { selling, seller, aiCheck, db } from '@/services';
-import type { SellerProfile, Order } from '@/shared/types';
+import type { SellerProfile, Order, User } from '@/shared/types';
+import { useAuthStore } from '@/stores/auth.store';
 
 class MockStorage {
   private store: Record<string, string> = {};
@@ -182,5 +183,149 @@ describe('Phase 8: Selling & Seller Dashboard Acceptance Criteria', () => {
     expect(bundle.title).toBe('Festive Set');
     expect(bundle.bundlePrice).toBe(1800);
     expect(bundle.listingIds).toEqual(['item-1', 'item-2']);
+  });
+
+  describe('Listing Permissions: Seller & Admin Control with Price Protection', () => {
+    const sellerUser: User = {
+      id: 'seller-user-1',
+      name: 'Priya Sharma',
+      email: 'priya@example.com',
+      role: 'user',
+      twoFactorEnabled: false,
+      sellerProfileId: 'seller-seller-user-1',
+      interests: { occasions: [], categories: [] },
+      createdAt: new Date().toISOString(),
+    };
+
+    const adminUser: User = {
+      id: 'admin-user-1',
+      name: 'Admin Ramesh',
+      email: 'admin@re-thread.in',
+      role: 'admin',
+      twoFactorEnabled: false,
+      interests: { occasions: [], categories: [] },
+      createdAt: new Date().toISOString(),
+    };
+
+    const strangerUser: User = {
+      id: 'stranger-user-1',
+      name: 'Unauthorized Stranger',
+      email: 'stranger@example.com',
+      role: 'user',
+      twoFactorEnabled: false,
+      interests: { occasions: [], categories: [] },
+      createdAt: new Date().toISOString(),
+    };
+
+    it('allows seller to edit their own listing and change the price', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'Original Linen Kurta',
+        price: 1000,
+        brand: 'Fabindia',
+      });
+
+      expect(item.price).toBe(1000);
+
+      // Seller edits title and changes price
+      const updated = await selling.updateListing(item.id, {
+        title: 'Updated Linen Kurta by Seller',
+        price: 1350,
+      });
+
+      expect(updated.title).toBe('Updated Linen Kurta by Seller');
+      expect(updated.price).toBe(1350);
+    });
+
+    it('allows admin to edit listing metadata BUT prevents admin from modifying another seller price', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'Boutique Silk Dress',
+        price: 2400,
+        brand: 'Zara',
+      });
+
+      // Switch session to Admin
+      useAuthStore.getState().setUser(adminUser);
+      db.set('session', adminUser.id);
+
+      // Admin attempts to edit title, description AND force a price change to 999
+      const adminUpdated = await selling.updateListing(item.id, {
+        title: 'Admin Verified Silk Dress',
+        description: 'Verified authentic quality silk dress.',
+        price: 999, // Attempted price alteration
+      });
+
+      // Title & description should update, but price MUST remain protected at 2400
+      expect(adminUpdated.title).toBe('Admin Verified Silk Dress');
+      expect(adminUpdated.description).toBe('Verified authentic quality silk dress.');
+      expect(adminUpdated.price).toBe(2400); // PRICE PRESERVED!
+    });
+
+    it('blocks unauthorized users from editing other sellers listings', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'Designer Jeans',
+        price: 1800,
+      });
+
+      // Switch to stranger
+      useAuthStore.getState().setUser(strangerUser);
+      db.set('session', strangerUser.id);
+
+      await expect(
+        selling.updateListing(item.id, { title: 'Hacked Title' })
+      ).rejects.toThrow();
+    });
+
+    it('allows admin to delete/remove another seller listing', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'Flagged Infringing Shirt',
+        price: 500,
+      });
+
+      // Switch to admin
+      useAuthStore.getState().setUser(adminUser);
+      db.set('session', adminUser.id);
+
+      await selling.deleteListing(item.id);
+
+      const remaining = db.get<any[]>('listings') ?? [];
+      expect(remaining.some((l) => l.id === item.id)).toBe(false);
+    });
+
+    it('allows seller to delete their own listing', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'My Old Jacket',
+        price: 800,
+      });
+
+      await selling.deleteListing(item.id);
+
+      const remaining = db.get<any[]>('listings') ?? [];
+      expect(remaining.some((l) => l.id === item.id)).toBe(false);
+    });
   });
 });

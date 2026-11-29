@@ -5,8 +5,31 @@ import { simulateLatency } from './latency';
 import { db } from './db';
 import { generateId, generateCode } from '@/shared/lib/id';
 import { useAuthStore } from '@/stores/auth.store';
+import { log } from '@/shared/lib/logger';
 
 const DRAFT_KEY = 'seller_draft';
+
+function getCurrentUser(): User | null {
+  const storeUser = useAuthStore.getState().user;
+  if (storeUser) return storeUser;
+  const session = db.get<string>('session');
+  if (session) {
+    const users = db.get<User[]>('users') ?? [];
+    return users.find((u) => u.id === session) ?? null;
+  }
+  return null;
+}
+
+function isUserListingOwner(listing: Listing, user: User | null): boolean {
+  if (!user) return false;
+  if (listing.sellerId === user.id) return true;
+  if (user.sellerProfileId && listing.sellerId === user.sellerProfileId) return true;
+  if (listing.sellerId === `seller-${user.id}`) return true;
+  const sellers = db.get<SellerProfile[]>('sellers') ?? [];
+  const seller = sellers.find((s) => s.id === listing.sellerId);
+  if (seller && seller.userId === user.id) return true;
+  return false;
+}
 
 export const sellingMock: SellingContract = {
   async saveDraft(data: ListingDraftData): Promise<Listing> {
@@ -113,19 +136,97 @@ export const sellingMock: SellingContract = {
 
   async updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing> {
     await simulateLatency();
+    const currentUser = getCurrentUser();
+    if (!currentUser) {
+      throw new AppError('not-authenticated', 'You must be signed in to modify a listing.');
+    }
+
     const listings = db.get<Listing[]>('listings') ?? [];
     const idx = listings.findIndex((l) => l.id === id);
     if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
     const existing = listings[idx]!;
+
+    const isOwner = isUserListingOwner(existing, currentUser);
+    const isAdmin = currentUser.role === 'admin';
+
+    if (!isOwner && !isAdmin) {
+      throw new AppError('permission-denied', 'Only the listing seller or an administrator can edit this listing.');
+    }
+
+    // CRITICAL RULE:
+    // "admin cannot edit the listing price which is nit of him but he can remove or elete"
+    let newPrice = existing.price;
+    let newMrp = existing.mrp;
+    if (isOwner) {
+      // The seller who owns the listing can freely edit their price
+      if (data.price !== undefined && data.price > 0) newPrice = data.price;
+      if (data.mrp !== undefined) newMrp = data.mrp;
+    } else if (isAdmin) {
+      // Admin editing someone else's listing: price and MRP modifications are strictly forbidden!
+      if (data.price !== undefined && data.price !== existing.price) {
+        log.warn('sellingMock', `Admin ${currentUser.id} attempted to alter listing price on listing ${id}. Price edit blocked.`);
+      }
+      // newPrice and newMrp remain existing.price and existing.mrp
+    }
+
     const updated: Listing = {
       ...existing,
       title: data.title ?? existing.title,
-      price: data.price ?? existing.price,
+      description: data.description ?? existing.description,
       brand: data.brand ?? existing.brand,
+      category: (data.category as any) ?? existing.category,
+      type: (data.type as any) ?? existing.type,
+      size: data.size ?? existing.size,
+      condition: (data.condition as any) ?? existing.condition,
+      color: data.color ?? existing.color,
+      fabric: data.fabric ?? existing.fabric,
+      tags: data.tags ?? existing.tags,
+      occasions: (data.occasions as any) ?? existing.occasions,
+      status: data.status ?? existing.status,
+      returnPolicy: {
+        enabled: data.returnPolicyEnabled ?? existing.returnPolicy.enabled,
+        windowDays: data.returnWindowDays ?? existing.returnPolicy.windowDays,
+      },
+      price: newPrice,
+      mrp: newMrp,
     };
+
     listings[idx] = updated;
     db.set('listings', listings);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [updated] }));
+    }
+
     return updated;
+  },
+
+  async deleteListing(id: string): Promise<void> {
+    await simulateLatency();
+    const currentUser = getCurrentUser();
+    if (!currentUser) {
+      throw new AppError('not-authenticated', 'You must be signed in to delete a listing.');
+    }
+
+    const listings = db.get<Listing[]>('listings') ?? [];
+    const idx = listings.findIndex((l) => l.id === id);
+    if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
+    const existing = listings[idx]!;
+
+    const isOwner = isUserListingOwner(existing, currentUser);
+    const isAdmin = currentUser.role === 'admin';
+
+    if (!isOwner && !isAdmin) {
+      throw new AppError('permission-denied', 'Only the listing seller or an administrator can delete this listing.');
+    }
+
+    // Permanently remove listing from database
+    const nextListings = listings.filter((l) => l.id !== id);
+    db.set('listings', nextListings);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [] }));
+    }
   },
 
   async setStatus(id: string, status: Listing['status']): Promise<Listing> {
