@@ -57,37 +57,69 @@ export const catalogMock: CatalogContract = {
       } else if (cat === 'festive' || cat === 'ethnic') {
         items = items.filter((l) =>
           ['saree', 'kurta', 'lehenga', 'sherwani'].includes(l.type) ||
-          l.occasions.some((o) => ['festive', 'wedding'].includes(o)) ||
-          l.tags.some((t) => ['ethnic', 'festive', 'saree', 'kurta', 'lehenga', 'sherwani', 'handloom'].includes(t.toLowerCase()))
+          (l.occasions ?? []).some((o) => ['festive', 'wedding'].includes(o)) ||
+          (l.tags ?? []).some((t) => ['ethnic', 'festive', 'saree', 'kurta', 'lehenga', 'sherwani', 'handloom'].includes(t.toLowerCase()))
         );
       } else if (cat === 'tops') {
-        items = items.filter((l) => ['shirt', 'tshirt', 'top', 'sweater', 'kurta'].includes(l.type));
+        items = items.filter((l) =>
+          ['shirt', 'tshirt', 'top', 'sweater', 'kurta'].includes(l.type) ||
+          (l.tags ?? []).some((t) => ['top', 'shirt', 'tshirt', 'blouse'].includes(t.toLowerCase()))
+        );
       } else if (cat === 'bottoms') {
-        items = items.filter((l) => ['jeans', 'trousers', 'shorts', 'skirt'].includes(l.type));
+        items = items.filter((l) =>
+          ['jeans', 'trousers', 'shorts', 'skirt'].includes(l.type) ||
+          (l.tags ?? []).some((t) => ['jeans', 'bottoms', 'trousers', 'skirt', 'pants'].includes(t.toLowerCase()))
+        );
       } else if (cat === 'outerwear') {
-        items = items.filter((l) => ['jacket', 'tuxedo', 'suit'].includes(l.type));
+        items = items.filter((l) =>
+          ['jacket', 'tuxedo', 'suit'].includes(l.type) ||
+          (l.tags ?? []).some((t) => ['jacket', 'outerwear', 'coat', 'blazer'].includes(t.toLowerCase()))
+        );
       } else if (cat === 'shoes-bags' || cat === 'shoes' || cat === 'bags') {
-        items = items.filter((l) => ['shoes', 'bag', 'accessory'].includes(l.type));
+        items = items.filter((l) =>
+          ['shoes', 'bag', 'accessories', 'other'].includes(l.type) ||
+          (l.tags ?? []).some((t) => ['shoes', 'bag', 'handbag', 'accessory'].includes(t.toLowerCase()))
+        );
       } else {
-        items = items.filter((l) => l.category === params.category || l.tags.includes(cat));
+        items = items.filter((l) => l.category === params.category || (l.tags ?? []).includes(cat) || l.type === cat);
       }
     }
+
+    if (params.sale) {
+      items = items.filter((l) =>
+        l.kind === 'sale' &&
+        ((l.mrp && Number(l.mrp) > Number(l.price)) ||
+         (l.tags ?? []).some((t) => t.toLowerCase().includes('sale')) ||
+         (l.popularity ?? 0) >= 80)
+      );
+    }
+
     if (params.type && params.type.length > 0) items = items.filter((l) => params.type!.includes(l.type));
-    if (params.brand && params.brand.length > 0) items = items.filter((l) => params.brand!.includes(l.brand));
+    if (params.brand && params.brand.length > 0) {
+      const brandsLower = params.brand.map((b) => b.toLowerCase().trim());
+      items = items.filter((l) => brandsLower.includes((l.brand || '').toLowerCase().trim()));
+    }
     if (params.size && params.size.length > 0) items = items.filter((l) => params.size!.includes(l.size));
     if (params.condition && params.condition.length > 0) items = items.filter((l) => params.condition!.includes(l.condition));
     if (params.occasion && params.occasion.length > 0) {
-      items = items.filter((l) => l.occasions.some((o) => params.occasion!.includes(o)));
+      const occs = params.occasion.map((o) => o.toLowerCase());
+      const isHoliday = occs.includes('holiday');
+      items = items.filter((l) =>
+        (l.occasions ?? []).some((o) =>
+          occs.includes(o.toLowerCase()) ||
+          (isHoliday && ['festive', 'wedding', 'party', 'vacation'].includes(o.toLowerCase()))
+        )
+      );
     }
-    if (params.priceMin !== undefined) items = items.filter((l) => l.price >= params.priceMin!);
-    if (params.priceMax !== undefined) items = items.filter((l) => l.price <= params.priceMax!);
-    if (params.locality) items = items.filter((l) => l.locality.toLowerCase() === params.locality!.toLowerCase());
+    if (params.priceMin !== undefined) items = items.filter((l) => Number(l.price) >= params.priceMin!);
+    if (params.priceMax !== undefined) items = items.filter((l) => Number(l.price) <= params.priceMax!);
+    if (params.locality) items = items.filter((l) => (l.locality || '').toLowerCase().includes(params.locality!.toLowerCase().trim()));
     if (params.kind) items = items.filter((l) => l.kind === params.kind);
-    if (params.returnable) items = items.filter((l) => l.returnPolicy.enabled);
+    if (params.returnable) items = items.filter((l) => Boolean(l.returnPolicy?.enabled));
     if (params.verifiedOnly) {
       items = items.filter((l) => {
         const seller = sellerMap.get(l.sellerId);
-        return seller?.verification.status === 'auto' || seller?.verification.status === 'admin';
+        return seller?.verification?.status === 'auto' || seller?.verification?.status === 'admin' || seller?.boosted;
       });
     }
 
@@ -95,7 +127,7 @@ export const catalogMock: CatalogContract = {
     const seenTitles = new Set<string>();
     const seenImages = new Set<string>();
     items = items.filter((l) => {
-      const titleKey = l.title.toLowerCase().trim();
+      const titleKey = (l.title || '').toLowerCase().trim();
       const imgKey = l.images?.[0] || '';
       if (seenTitles.has(titleKey)) return false;
       if (imgKey && seenImages.has(imgKey)) return false;
@@ -110,15 +142,29 @@ export const catalogMock: CatalogContract = {
     // Sorting
     const sort = params.sort ?? 'recommended';
     items.sort((a, b) => {
-      if (sort === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      if (sort === 'price-asc') return a.price - b.price;
-      if (sort === 'price-desc') return b.price - a.price;
-      if (sort === 'popularity') return b.popularity - a.popularity;
+      if (sort === 'newest') {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeB - timeA;
+      }
+      if (sort === 'price-asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+      if (sort === 'price-desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+      if (sort === 'popularity') return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+      if (sort === 'rating') {
+        const ratingA = sellerMap.get(a.sellerId)?.ratingAvg ?? 4.5;
+        const ratingB = sellerMap.get(b.sellerId)?.ratingAvg ?? 4.5;
+        if (ratingB !== ratingA) return ratingB - ratingA;
+        return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+      }
       // Recommended: popularity boosted by 1.3x if seller is verified, with freshness bonus
-      const isANew = Date.now() - new Date(a.createdAt).getTime() < 86400000 ? 40 : 0;
-      const isBNew = Date.now() - new Date(b.createdAt).getTime() < 86400000 ? 40 : 0;
-      const aBoost = (sellerMap.get(a.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * a.popularity + isANew;
-      const bBoost = (sellerMap.get(b.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * b.popularity + isBNew;
+      const ageA = a.createdAt ? Date.now() - new Date(a.createdAt).getTime() : Infinity;
+      const ageB = b.createdAt ? Date.now() - new Date(b.createdAt).getTime() : Infinity;
+      const isANew = ageA < 86400000 * 3 ? 40 : 0;
+      const isBNew = ageB < 86400000 * 3 ? 40 : 0;
+      const popA = Number(a.popularity) || 75;
+      const popB = Number(b.popularity) || 75;
+      const aBoost = (sellerMap.get(a.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * popA + isANew;
+      const bBoost = (sellerMap.get(b.sellerId)?.boosted ? VERIFIED_SELLER_BOOST : 1) * popB + isBNew;
       return bBoost - aBoost;
     });
 

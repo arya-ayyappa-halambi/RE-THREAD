@@ -6,7 +6,7 @@ import { useSearchParamUpdater } from './useSearchParamUpdater';
 
 export interface CatalogFilterState {
   q: string;
-  category?: Category;
+  category?: Category | string;
   type: ClothingType[];
   brand: string[];
   size: string[];
@@ -18,6 +18,7 @@ export interface CatalogFilterState {
   verifiedOnly: boolean;
   returnable: boolean;
   kind?: 'sale' | 'rent';
+  sale: boolean;
   sort: 'newest' | 'price-asc' | 'price-desc' | 'popularity' | 'rating' | 'recommended';
   page: number;
 }
@@ -43,12 +44,13 @@ export function useCatalogFilters() {
     const verifiedOnly = searchParams.get('verifiedOnly') === 'true';
     const returnable = searchParams.get('returnable') === 'true';
     const kind = (searchParams.get('kind') as 'sale' | 'rent') || undefined;
+    const sale = searchParams.get('sale') === 'true';
     const sort = (searchParams.get('sort') as CatalogFilterState['sort']) || 'recommended';
     const pageStr = searchParams.get('page');
     const page = pageStr ? Math.max(1, parseInt(pageStr, 10)) : 1;
     return {
       q, category, type, brand, size, condition, occasion,
-      priceMin, priceMax, locality, verifiedOnly, returnable, kind, sort, page,
+      priceMin, priceMax, locality, verifiedOnly, returnable, kind, sale, sort, page,
     };
   }, [searchParams]);
 
@@ -113,6 +115,7 @@ export function useCatalogFilters() {
     verifiedOnly: filters.verifiedOnly ? true : undefined,
     returnable: filters.returnable ? true : undefined,
     kind: filters.kind,
+    sale: filters.sale ? true : undefined,
     sort: filters.sort,
     page: filters.page,
     pageSize: 12,
@@ -122,6 +125,7 @@ export function useCatalogFilters() {
     let count = 0;
     if (filters.category) count++;
     if (filters.kind) count++;
+    if (filters.sale) count++;
     if (filters.locality) count++;
     if (filters.priceMin !== undefined || filters.priceMax !== undefined) count++;
     if (filters.verifiedOnly) count++;

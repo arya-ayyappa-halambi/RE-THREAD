@@ -20,8 +20,6 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
 
   if (dismissed) return null;
 
-  const firstName = user?.name ? user.name.split(' ')[0] : null;
-
   // If signed in, show member status/browse prompt instead of asking them to sign up
   const displayMessage = message ?? (
     user
@@ -31,7 +29,7 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
 
   const displayLinkText = linkText ?? (
     user
-      ? (firstName ? `Explore New Arrivals, ${firstName}` : 'Explore New Arrivals')
+      ? 'Explore New Arrivals'
       : 'Sign up for early drops'
   );
 

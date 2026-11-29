@@ -1,7 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { VERIFIED_SELLER_BOOST } from '@/config/constants';
 import { deduplicateListings, resolveListingImages, inferClothingType } from '../clothingImages';
 import type { Listing } from '@/shared/types';
+import { catalogMock } from '@/services/mock/catalog.mock';
+import { initDb } from '@/services/mock/db';
+
+class MockStorage {
+  private store: Record<string, string> = {};
+  getItem(k: string) { return this.store[k] ?? null; }
+  setItem(k: string, v: string) { this.store[k] = v; }
+  removeItem(k: string) { delete this.store[k]; }
+  clear() { this.store = {}; }
+  get length() { return Object.keys(this.store).length; }
+  key(i: number) { return Object.keys(this.store)[i] ?? null; }
+}
 
 interface MockItem {
   id: string;
@@ -68,6 +80,12 @@ describe('Catalog Search, Filter & Recommended Sort Boost', () => {
     const returnable = filterAndSort(sampleItems, { returnable: true });
     expect(returnable.map((i) => i.id)).toEqual(['2', '1']);
   });
+
+  it('sorts by price-asc correctly without NaN issues', () => {
+    const sorted = filterAndSort(sampleItems, { sort: 'price-asc' });
+    expect(sorted.map((i) => i.id)).toEqual(['2', '3', '1']);
+    expect(sorted.map((i) => i.price)).toEqual([899, 1499, 1899]);
+  });
 });
 
 describe('Catalog Strict Deduplication & Category-Accurate Photography', () => {
@@ -123,6 +141,59 @@ describe('Catalog Strict Deduplication & Category-Accurate Photography', () => {
     const dataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRg...';
     const resolved = resolveListingImages([dataUrl], 'Vintage Jacket', 'jacket');
     expect(resolved[0]).toBe(dataUrl);
+  });
+
+  describe('CatalogMock Search Engine Integration', () => {
+    beforeAll(() => {
+      if (typeof localStorage === 'undefined') {
+        Object.defineProperty(globalThis, 'localStorage', { value: new MockStorage(), writable: true });
+      }
+      initDb();
+    });
+
+    it('sorts by price-asc in search results', async () => {
+      const res = await catalogMock.search({ sort: 'price-asc', pageSize: 10 });
+      expect(res.items.length).toBeGreaterThan(0);
+      for (let i = 0; i < res.items.length - 1; i++) {
+        expect(res.items[i]!.price).toBeLessThanOrEqual(res.items[i + 1]!.price);
+      }
+    });
+
+    it('sorts by price-desc in search results', async () => {
+      const res = await catalogMock.search({ sort: 'price-desc', pageSize: 10 });
+      expect(res.items.length).toBeGreaterThan(0);
+      for (let i = 0; i < res.items.length - 1; i++) {
+        expect(res.items[i]!.price).toBeGreaterThanOrEqual(res.items[i + 1]!.price);
+      }
+    });
+
+    it('filters by category: bottoms', async () => {
+      const res = await catalogMock.search({ category: 'bottoms', pageSize: 20 });
+      expect(res.items.length).toBeGreaterThan(0);
+      for (const item of res.items) {
+        const isBottom = ['jeans', 'trousers', 'shorts', 'skirt'].includes(item.type) ||
+          item.tags.some((t) => ['jeans', 'bottoms', 'trousers', 'skirt', 'pants'].includes(t.toLowerCase()));
+        expect(isBottom).toBe(true);
+      }
+    });
+
+    it('filters by category: tops', async () => {
+      const res = await catalogMock.search({ category: 'tops', pageSize: 20 });
+      expect(res.items.length).toBeGreaterThan(0);
+      for (const item of res.items) {
+        const isTop = ['shirt', 'tshirt', 'top', 'sweater', 'kurta'].includes(item.type) ||
+          item.tags.some((t) => ['top', 'shirt', 'tshirt', 'blouse'].includes(t.toLowerCase()));
+        expect(isTop).toBe(true);
+      }
+    });
+
+    it('filters by sale mode', async () => {
+      const res = await catalogMock.search({ sale: true, pageSize: 20 });
+      expect(res.items.length).toBeGreaterThan(0);
+      for (const item of res.items) {
+        expect(item.kind).toBe('sale');
+      }
+    });
   });
 });
 

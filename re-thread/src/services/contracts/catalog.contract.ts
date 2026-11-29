@@ -10,7 +10,7 @@ import type {
 
 export interface SearchParams {
   q?: string;
-  category?: Category;
+  category?: Category | string;
   type?: ClothingType[];
   tags?: string[];
   brand?: string[];
@@ -23,6 +23,7 @@ export interface SearchParams {
   verifiedOnly?: boolean;
   returnable?: boolean;
   kind?: 'sale' | 'rent';
+  sale?: boolean;
   sort?: 'newest' | 'price-asc' | 'price-desc' | 'popularity' | 'rating' | 'recommended';
   page?: number;
   pageSize?: number;

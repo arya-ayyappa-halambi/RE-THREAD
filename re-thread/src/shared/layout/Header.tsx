@@ -21,7 +21,7 @@ export const Header: React.FC = () => {
   const [activeMegaMenu, setActiveMegaMenu] = useState<'buy' | 'rent' | null>(null);
 
   const secondaryCategories = [
-    { label: 'Holiday & Occasions', href: `${ROUTES.BROWSE}?occasion=holiday` },
+    { label: 'Holiday & Occasions', href: `${ROUTES.BROWSE}?occasion=festive` },
     { label: 'New Arrivals', href: `${ROUTES.BROWSE}?sort=newest` },
     { label: 'Best-Sellers', href: `${ROUTES.BROWSE}?sort=popularity` },
     { label: 'Tops', href: `${ROUTES.BROWSE}?category=tops` },

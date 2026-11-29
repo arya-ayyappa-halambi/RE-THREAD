@@ -36,6 +36,14 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
         />
       )}
 
+      {filters.sale && (
+        <FilterChip
+          label="On Sale"
+          testId="filter-chip-sale"
+          onRemove={() => onRemove('sale')}
+        />
+      )}
+
       {filters.kind && (
         <FilterChip
           label={filters.kind === 'rent' ? 'Rent Only' : 'Buy (Sale)'}
