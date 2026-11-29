@@ -327,5 +327,12 @@ describe('Phase 8: Selling & Seller Dashboard Acceptance Criteria', () => {
       const remaining = db.get<any[]>('listings') ?? [];
       expect(remaining.some((l) => l.id === item.id)).toBe(false);
     });
+
+    it('does not throw an error when deleting a listing already removed or not in local db', async () => {
+      useAuthStore.getState().setUser(adminUser);
+      db.set('session', adminUser.id);
+
+      await expect(selling.deleteListing('non-existent-id')).resolves.toBeUndefined();
+    });
   });
 });

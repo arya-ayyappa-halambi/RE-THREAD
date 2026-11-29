@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { admin as adminService, catalog as catalogService, selling as sellingService } from '@/services';
 import type { Listing } from '@/shared/types';
-import { Button, Badge, Skeleton, EmptyState } from '@/shared/ui';
+import { Button, Badge, Skeleton, EmptyState, ConfirmDeleteModal } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
@@ -19,6 +19,8 @@ export const AdminListingsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [editingListing, setEditingListing] = useState<Listing | null>(null);
+  const [deletingListing, setDeletingListing] = useState<Listing | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -60,21 +62,21 @@ export const AdminListingsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteListing = async (listing: Listing) => {
-    const confirmed = window.confirm(`Admin action: Permanently remove "${listing.title}" from the catalog?`);
-    if (!confirmed) return;
+  const handleDeleteConfirm = async () => {
+    if (!deletingListing) return;
 
-    setProcessingId(listing.id);
+    setDeleting(true);
     try {
-      await sellingService.deleteListing(listing.id);
-      setAllListings((prev) => prev.filter((l) => l.id !== listing.id));
-      setFlaggedListings((prev) => prev.filter((l) => l.id !== listing.id));
-      addToast({ type: 'info', message: `Listing "${listing.title}" removed by admin.` });
+      await sellingService.deleteListing(deletingListing.id);
+      setAllListings((prev) => prev.filter((l) => l.id !== deletingListing.id));
+      setFlaggedListings((prev) => prev.filter((l) => l.id !== deletingListing.id));
+      addToast({ type: 'info', message: `Listing "${deletingListing.title}" removed by admin.` });
+      setDeletingListing(null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Could not delete listing.';
       addToast({ type: 'error', message: msg });
     } finally {
-      setProcessingId(null);
+      setDeleting(false);
     }
   };
 
@@ -247,8 +249,8 @@ export const AdminListingsPage: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={processingId === l.id}
-                      onClick={() => handleDeleteListing(l)}
+                      disabled={processingId === l.id || deleting}
+                      onClick={() => setDeletingListing(l)}
                       data-testid={`admin-delete-listing-btn-${l.id}`}
                       className="text-danger hover:border-danger"
                     >
@@ -309,8 +311,8 @@ export const AdminListingsPage: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={processingId === l.id}
-                      onClick={() => handleDeleteListing(l)}
+                      disabled={processingId === l.id || deleting}
+                      onClick={() => setDeletingListing(l)}
                       data-testid={`reject-listing-btn-${l.id}`}
                       className="text-danger hover:border-danger"
                     >
@@ -342,6 +344,21 @@ export const AdminListingsPage: React.FC = () => {
           setAllListings((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
           setFlaggedListings((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
         }}
+      />
+
+      {/* Admin Confirm Delete Modal */}
+      <ConfirmDeleteModal
+        open={Boolean(deletingListing)}
+        onOpenChange={(o) => { if (!o) setDeletingListing(null); }}
+        title="Admin Permanent Removal"
+        itemTitle={deletingListing?.title}
+        description={
+          deletingListing
+            ? `Admin action: Permanently remove "${deletingListing.title}" (Code: ${deletingListing.code}) from the catalog? This will remove the listing from all buyer views and delete it from Cloud Firestore.`
+            : undefined
+        }
+        loading={deleting}
+        onConfirm={handleDeleteConfirm}
       />
     </div>
   );

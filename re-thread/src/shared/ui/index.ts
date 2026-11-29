@@ -21,5 +21,6 @@ export * from './Accordion';
 export * from './ImageWithFallback';
 export * from './AsyncBoundary';
 export * from './AddressAutocompleteInput';
+export * from './ConfirmDeleteModal';
 export * from './ReThreadLogo';
 

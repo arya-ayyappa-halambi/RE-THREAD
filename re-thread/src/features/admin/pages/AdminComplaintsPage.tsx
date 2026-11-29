@@ -51,7 +51,7 @@ export const AdminComplaintsPage: React.FC = () => {
           Verifications
         </Link>
         <Link to={ROUTES.ADMIN_LISTINGS} className="pb-2 text-muted hover:text-ink transition-colors">
-          Flagged AI
+          Catalog Management
         </Link>
         <Link to={ROUTES.ADMIN_COMPLAINTS} className="border-b-2 border-ink pb-2 text-ink font-semibold">
           Grievances

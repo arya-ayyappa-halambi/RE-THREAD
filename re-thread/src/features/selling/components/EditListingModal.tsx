@@ -5,6 +5,11 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useUIStore } from '@/stores/ui.store';
 import { selling as sellingService } from '@/services';
 import { Lock, CheckCircle2 } from 'lucide-react';
+import {
+  isListingOwner,
+  isUserAdmin,
+  canUserEditPrice,
+} from '@/shared/lib/listingAuth';
 
 interface EditListingModalProps {
   open: boolean;
@@ -74,15 +79,9 @@ export const EditListingModal: React.FC<EditListingModalProps> = ({
   const [returnWindowDays, setReturnWindowDays] = useState(3);
   const [saving, setSaving] = useState(false);
 
-  const isOwner = Boolean(
-    user &&
-    listing &&
-    (listing.sellerId === user.id ||
-      listing.sellerId === user.sellerProfileId ||
-      listing.sellerId === `seller-${user.id}`)
-  );
-  const isAdmin = user?.role === 'admin';
-  const canEditPrice = isOwner;
+  const isOwner = isListingOwner(listing, user);
+  const isAdmin = isUserAdmin(user);
+  const canEditPrice = canUserEditPrice(listing, user);
 
   useEffect(() => {
     if (listing) {

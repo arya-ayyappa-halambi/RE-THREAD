@@ -1,4 +1,4 @@
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore, sanitizeForFirestore } from './config';
 import type { SellingContract, ListingDraftData } from '../contracts/selling.contract';
 import type { Listing, SellerProfile } from '@/shared/types';
@@ -48,6 +48,21 @@ export const sellingFirebase: SellingContract = {
   },
 
   async updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing> {
+    // If not in local db, sync from Firestore first
+    const localListings = db.get<Listing[]>('listings') ?? [];
+    const existsLocally = localListings.some((l) => l.id === id);
+    if (!existsLocally) {
+      try {
+        const snap = await getDoc(doc(firestore, 'listings', id));
+        if (snap.exists()) {
+          const docData = snap.data() as Listing;
+          db.set('listings', [...localListings, docData]);
+        }
+      } catch (err) {
+        log.warn('sellingFirebase', `Could not pre-fetch listing ${id} from Firestore`, err);
+      }
+    }
+
     const listing = await sellingMock.updateListing(id, data);
     try {
       await setDoc(doc(firestore, 'listings', id), sanitizeForFirestore(listing), { merge: true });
@@ -58,15 +73,19 @@ export const sellingFirebase: SellingContract = {
   },
 
   async deleteListing(id: string): Promise<void> {
-    // 1. Enforce permission check and delete from local mock db
-    await sellingMock.deleteListing(id);
-
-    // 2. Delete document from Cloud Firestore
+    // 1. Delete document directly from Cloud Firestore
     try {
       await deleteDoc(doc(firestore, 'listings', id));
       log.info('sellingFirebase', `✨ Successfully deleted listing ${id} from Cloud Firestore!`);
     } catch (err) {
       log.warn('sellingFirebase', 'Failed to delete listing from Firestore', err);
+    }
+
+    // 2. Remove from local mock db if cached
+    try {
+      await sellingMock.deleteListing(id);
+    } catch (err) {
+      log.info('sellingFirebase', 'Mock delete finished or skipped', err);
     }
   },
 

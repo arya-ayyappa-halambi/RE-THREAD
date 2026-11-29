@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { seller as sellerService, selling as sellingService } from '@/services';
 import type { Listing } from '@/shared/types';
-import { Badge, Button, EmptyState, Skeleton } from '@/shared/ui';
+import { Badge, Button, EmptyState, Skeleton, ConfirmDeleteModal } from '@/shared/ui';
 import { formatINR } from '@/shared/lib/format';
 import { ROUTES } from '@/config/routes';
 import { useUIStore } from '@/stores/ui.store';
@@ -15,6 +15,8 @@ export const SellerListingsPage: React.FC = () => {
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingListing, setEditingListing] = useState<Listing | null>(null);
+  const [deletingListing, setDeletingListing] = useState<Listing | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState<'all' | 'live' | 'sold' | 'rented' | 'paused'>('all');
 
   useEffect(() => {
@@ -37,16 +39,19 @@ export const SellerListingsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteListing = async (item: Listing) => {
-    const confirmed = window.confirm(`Permanently remove "${item.title}" from your closet?`);
-    if (!confirmed) return;
+  const handleDeleteConfirm = async () => {
+    if (!deletingListing) return;
+    setDeleting(true);
     try {
-      await sellingService.deleteListing(item.id);
-      setListings((p) => p.filter((l) => l.id !== item.id));
-      addToast({ type: 'info', message: `Listing "${item.title}" permanently removed.` });
+      await sellingService.deleteListing(deletingListing.id);
+      setListings((p) => p.filter((l) => l.id !== deletingListing.id));
+      addToast({ type: 'info', message: `Listing "${deletingListing.title}" permanently removed.` });
+      setDeletingListing(null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Could not delete listing.';
       addToast({ type: 'error', message: msg });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -143,7 +148,7 @@ export const SellerListingsPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleDeleteListing(item)}
+                  onClick={() => setDeletingListing(item)}
                   data-testid={`delete-listing-btn-${item.id}`}
                 >
                   <Trash2 className="w-3.5 h-3.5 text-danger" />
@@ -161,6 +166,14 @@ export const SellerListingsPage: React.FC = () => {
         onListingUpdated={(up) => {
           setListings((p) => p.map((l) => (l.id === up.id ? up : l)));
         }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingListing)}
+        onOpenChange={(o) => { if (!o) setDeletingListing(null); }}
+        itemTitle={deletingListing?.title}
+        loading={deleting}
+        onConfirm={handleDeleteConfirm}
       />
     </div>
   );

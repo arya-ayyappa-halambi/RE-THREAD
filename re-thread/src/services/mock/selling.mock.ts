@@ -6,6 +6,11 @@ import { db } from './db';
 import { generateId, generateCode } from '@/shared/lib/id';
 import { useAuthStore } from '@/stores/auth.store';
 import { log } from '@/shared/lib/logger';
+import {
+  isListingOwner,
+  isUserAdmin,
+} from '@/shared/lib/listingAuth';
+import { INITIAL_LISTINGS } from './seed/listings.seed';
 
 const DRAFT_KEY = 'seller_draft';
 
@@ -18,17 +23,6 @@ function getCurrentUser(): User | null {
     return users.find((u) => u.id === session) ?? null;
   }
   return null;
-}
-
-function isUserListingOwner(listing: Listing, user: User | null): boolean {
-  if (!user) return false;
-  if (listing.sellerId === user.id) return true;
-  if (user.sellerProfileId && listing.sellerId === user.sellerProfileId) return true;
-  if (listing.sellerId === `seller-${user.id}`) return true;
-  const sellers = db.get<SellerProfile[]>('sellers') ?? [];
-  const seller = sellers.find((s) => s.id === listing.sellerId);
-  if (seller && seller.userId === user.id) return true;
-  return false;
 }
 
 export const sellingMock: SellingContract = {
@@ -142,12 +136,25 @@ export const sellingMock: SellingContract = {
     }
 
     const listings = db.get<Listing[]>('listings') ?? [];
-    const idx = listings.findIndex((l) => l.id === id);
-    if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
-    const existing = listings[idx]!;
+    let idx = listings.findIndex((l) => l.id === id);
+    let existing: Listing;
 
-    const isOwner = isUserListingOwner(existing, currentUser);
-    const isAdmin = currentUser.role === 'admin';
+    if (idx === -1) {
+      // Look in fallback initial listings seed data
+      const fallback = INITIAL_LISTINGS.find((l) => l.id === id);
+      if (fallback) {
+        existing = { ...fallback };
+        listings.push(existing);
+        idx = listings.length - 1;
+      } else {
+        throw new AppError('not-found', `Listing ${id} not found.`);
+      }
+    } else {
+      existing = listings[idx]!;
+    }
+
+    const isOwner = isListingOwner(existing, currentUser);
+    const isAdmin = isUserAdmin(currentUser);
 
     if (!isOwner && !isAdmin) {
       throw new AppError('permission-denied', 'Only the listing seller or an administrator can edit this listing.');
@@ -210,19 +217,23 @@ export const sellingMock: SellingContract = {
 
     const listings = db.get<Listing[]>('listings') ?? [];
     const idx = listings.findIndex((l) => l.id === id);
-    if (idx === -1) throw new AppError('not-found', `Listing ${id} not found.`);
-    const existing = listings[idx]!;
 
-    const isOwner = isUserListingOwner(existing, currentUser);
-    const isAdmin = currentUser.role === 'admin';
+    if (idx !== -1) {
+      const existing = listings[idx]!;
+      const isOwner = isListingOwner(existing, currentUser);
+      const isAdmin = isUserAdmin(currentUser);
 
-    if (!isOwner && !isAdmin) {
-      throw new AppError('permission-denied', 'Only the listing seller or an administrator can delete this listing.');
+      if (!isOwner && !isAdmin) {
+        throw new AppError('permission-denied', 'Only the listing seller or an administrator can delete this listing.');
+      }
+
+      // Permanently remove listing from database
+      const nextListings = listings.filter((l) => l.id !== id);
+      db.set('listings', nextListings);
+    } else {
+      // Listing wasn't cached in local mock storage (e.g. was loaded dynamically from Firestore)
+      log.info('sellingMock', `Listing ${id} not found in local cache during delete, skipping local filter.`);
     }
-
-    // Permanently remove listing from database
-    const nextListings = listings.filter((l) => l.id !== id);
-    db.set('listings', nextListings);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [] }));
