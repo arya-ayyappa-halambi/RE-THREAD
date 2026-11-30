@@ -168,6 +168,10 @@ export const AuthStepCredentials: React.FC<AuthStepCredentialsProps> = ({
         Continue with Google
       </Button>
 
+      <p className="text-[11px] text-muted text-center -mt-3">
+        <span>If Google Sign-In fails or is unavailable, use email and password below.</span>
+      </p>
+
       {/* Divider */}
       <div className="relative flex items-center justify-center">
         <div className="border-t border-line w-full" />

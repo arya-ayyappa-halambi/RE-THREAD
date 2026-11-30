@@ -161,6 +161,21 @@ export const INITIAL_USERS: User[] = [
 
 export function seedUsers(): void {
   const existing = db.get<User[]>('users');
-  if (existing && existing.length > 0) return;
-  db.set<User[]>('users', INITIAL_USERS);
+  if (existing && existing.length > 0) {
+    // Ensure all existing mock users have hasPassword flag set if missing
+    const patched = existing.map((u) => ({
+      ...u,
+      hasPassword: u.hasPassword ?? (u.authProvider === 'google' ? false : true),
+      password: u.password ?? (u.hasPassword !== false ? 'password123' : undefined),
+    }));
+    db.set<User[]>('users', patched);
+    return;
+  }
+  const enriched = INITIAL_USERS.map((u) => ({
+    ...u,
+    hasPassword: true,
+    password: 'password123',
+    authProvider: 'password' as const,
+  }));
+  db.set<User[]>('users', enriched);
 }

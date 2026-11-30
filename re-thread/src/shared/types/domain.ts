@@ -104,6 +104,9 @@ export interface User {
   role: 'user' | 'admin';
   status?: 'active' | 'suspended';
   twoFactorEnabled: boolean;
+  hasPassword?: boolean;
+  password?: string;
+  authProvider?: 'google' | 'password' | 'email';
   sellerProfileId?: Id;
   address?: UserAddress;
   sizing?: SizingPassport;

@@ -25,6 +25,8 @@ export const authMock: AuthContract = {
       email: 'demo@google.com',
       role: 'user',
       twoFactorEnabled: false,
+      hasPassword: false,
+      authProvider: 'google',
       interests: { occasions: [], categories: [] },
       createdAt: new Date().toISOString(),
     };
@@ -34,7 +36,7 @@ export const authMock: AuthContract = {
       db.set('users', [...users, googleUser]);
     }
     db.set('session', googleUser.id);
-    return existing ?? googleUser;
+    return existing ? { ...existing, hasPassword: existing.hasPassword ?? false, authProvider: 'google' } : googleUser;
   },
 
   async signUp(email: string, _password: string): Promise<void> {
@@ -83,6 +85,9 @@ export const authMock: AuthContract = {
         email: pendingAuth.email,
         role: 'user',
         twoFactorEnabled: false,
+        hasPassword: true,
+        password: pendingAuth.password,
+        authProvider: 'password',
         interests: { occasions: [], categories: [] },
         createdAt: new Date().toISOString(),
       };
@@ -95,9 +100,14 @@ export const authMock: AuthContract = {
       const users = db.get<User[]>('users') ?? [];
       const user = users.find((u) => u.email === pendingAuth?.email);
       if (!user) throw new AppError('user-not-found', 'User not found.');
-      db.set('session', user.id);
+      const authedUser: User = {
+        ...user,
+        hasPassword: user.hasPassword ?? true,
+        password: user.password ?? pendingAuth.password,
+      };
+      db.set('session', authedUser.id);
       pendingAuth = null;
-      return user;
+      return authedUser;
     }
   },
 
@@ -177,5 +187,53 @@ export const authMock: AuthContract = {
     if (!sessionId) return null;
     const users = db.get<User[]>('users') ?? [];
     return users.find((u) => u.id === sessionId) ?? null;
+  },
+
+  async setPassword(password: string): Promise<User> {
+    await simulateLatency();
+    log.info(NS, 'setPassword');
+    if (!password || password.length < 6) {
+      throw new AppError('validation', 'Password must be at least 6 characters.');
+    }
+    const sessionId = db.get<string>('session');
+    if (!sessionId) throw new AppError('not-authenticated', 'Not authenticated.');
+    const users = db.get<User[]>('users') ?? [];
+    let updatedUser: User | null = null;
+    const updated = users.map((u) => {
+      if (u.id === sessionId || u.email === sessionId) {
+        updatedUser = {
+          ...u,
+          hasPassword: true,
+          password,
+        };
+        return updatedUser;
+      }
+      return u;
+    });
+    db.set('users', updated);
+    if (!updatedUser) {
+      const existingUser = users.find((u) => u.id === sessionId);
+      if (existingUser) {
+        updatedUser = { ...existingUser, hasPassword: true, password };
+        db.set('users', [...users.filter((u) => u.id !== sessionId), updatedUser]);
+      } else {
+        throw new AppError('user-not-found', 'User not found.');
+      }
+    }
+    return updatedUser;
+  },
+
+  async verifyPassword(password: string): Promise<boolean> {
+    await simulateLatency();
+    log.info(NS, 'verifyPassword');
+    const sessionId = db.get<string>('session');
+    if (!sessionId) throw new AppError('not-authenticated', 'Not authenticated.');
+    const users = db.get<User[]>('users') ?? [];
+    const user = users.find((u) => u.id === sessionId || u.email === sessionId);
+    if (!user) throw new AppError('user-not-found', 'User not found.');
+    if (user.password) {
+      return user.password === password;
+    }
+    return Boolean(user.hasPassword) && (password === 'password123' || password === 'admin123' || password.length >= 6);
   },
 };

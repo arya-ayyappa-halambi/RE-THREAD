@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { rentals as rentalsService, support as supportService, admin as adminService, db } from '@/services';
+import { rentals as rentalsService, support as supportService, admin as adminService, auth, db } from '@/services';
 import type { RentalBooking, Ticket, SellerProfile, User } from '@/shared/types';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUIStore } from '@/stores/ui.store';
-import { Button, Badge, Modal } from '@/shared/ui';
+import { Button, Badge, Modal, Input } from '@/shared/ui';
 import { AuthStepTwoFactor } from '@/features/auth/components/AuthStepTwoFactor';
+import { SetPasswordModal } from '@/features/auth/components/SetPasswordModal';
 import { firestore, isFirebaseEnabled } from '@/services/firebase/config';
 import { doc, setDoc } from 'firebase/firestore';
 import { formatINR } from '@/shared/lib/format';
@@ -28,6 +29,7 @@ import {
   Check,
   Download,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
 import { BuyerAccountView } from '../components/BuyerAccountView';
 import { SellerAccountView } from '../components/SellerAccountView';
@@ -47,6 +49,16 @@ export const ProfilePage: React.FC = () => {
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [copiedBackupCodes, setCopiedBackupCodes] = useState(false);
   const [disabling2Fa, setDisabling2Fa] = useState(false);
+
+  // Password & 2FA Verification states
+  const [showSetPasswordModal, setShowSetPasswordModal] = useState(false);
+  const [showEnable2FaVerifyPassword, setShowEnable2FaVerifyPassword] = useState(false);
+  const [enablePasswordInput, setEnablePasswordInput] = useState('');
+  const [enablePasswordError, setEnablePasswordError] = useState('');
+  const [verifyingEnablePassword, setVerifyingEnablePassword] = useState(false);
+
+  const [disablePasswordInput, setDisablePasswordInput] = useState('');
+  const [disablePasswordError, setDisablePasswordError] = useState('');
 
   const BACKUP_CODES = [
     '4910-8201', '3912-7492', '8204-1029', '5519-3820',
@@ -126,6 +138,45 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  const handleInitiateEnable2Fa = () => {
+    if (!user) return;
+    if (!user.hasPassword) {
+      addToast({
+        type: 'warn',
+        message: 'Account password required: please create a password first before enabling 2FA.',
+      });
+      setShowSetPasswordModal(true);
+      return;
+    }
+    // Prompt to verify password before showing 2FA setup
+    setEnablePasswordInput('');
+    setEnablePasswordError('');
+    setShowEnable2FaVerifyPassword(true);
+  };
+
+  const handleVerifyPasswordToEnable2Fa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enablePasswordInput) {
+      setEnablePasswordError('Please enter your account password.');
+      return;
+    }
+    setVerifyingEnablePassword(true);
+    setEnablePasswordError('');
+    try {
+      const valid = await auth.verifyPassword(enablePasswordInput);
+      if (!valid) {
+        setEnablePasswordError('Incorrect password. Please verify and try again.');
+        return;
+      }
+      setShowEnable2FaVerifyPassword(false);
+      setShow2FaSetupModal(true);
+    } catch {
+      setEnablePasswordError('Password verification failed.');
+    } finally {
+      setVerifyingEnablePassword(false);
+    }
+  };
+
   const handleEnable2FaComplete = async () => {
     if (!user) return;
     const updated: User = { ...user, twoFactorEnabled: true };
@@ -146,9 +197,39 @@ export const ProfilePage: React.FC = () => {
     });
   };
 
-  const handleDisable2FaConfirm = async () => {
+  const handleInitiateDisable2Fa = () => {
+    setDisablePasswordInput('');
+    setDisablePasswordError('');
+    setShow2FaDisableConfirm(true);
+  };
+
+  const handleDisable2FaConfirm = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!user) return;
-    setDisabling2Fa(true);
+
+    if (user.hasPassword) {
+      if (!disablePasswordInput) {
+        setDisablePasswordError('Please enter your account password to confirm.');
+        return;
+      }
+      setDisabling2Fa(true);
+      setDisablePasswordError('');
+      try {
+        const valid = await auth.verifyPassword(disablePasswordInput);
+        if (!valid) {
+          setDisablePasswordError('Incorrect password. Verification failed.');
+          setDisabling2Fa(false);
+          return;
+        }
+      } catch {
+        setDisablePasswordError('Could not verify password.');
+        setDisabling2Fa(false);
+        return;
+      }
+    } else {
+      setDisabling2Fa(true);
+    }
+
     try {
       const updated: User = { ...user, twoFactorEnabled: false };
       setUser(updated);
@@ -404,6 +485,29 @@ export const ProfilePage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="border border-line bg-paper p-5 space-y-3 text-xs">
           <h2 className="font-mono uppercase tracking-wider text-muted font-medium">Security & 2FA</h2>
+
+          {/* Account Password Card */}
+          <div className="flex items-center justify-between py-2 border-b border-line">
+            <div>
+              <p className="font-medium text-ink flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-ink" /> Account Password
+              </p>
+              <p className="text-[11px] text-muted">
+                {user?.hasPassword
+                  ? 'Password active. Enables password login and 2FA.'
+                  : 'No password set. You currently sign in via Google OAuth only.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSetPasswordModal(true)}
+              data-testid="profile-password-btn"
+              className="px-3 py-1 text-[11px] font-mono uppercase border border-ink bg-mist text-ink hover:bg-ink hover:text-paper transition-colors cursor-pointer"
+            >
+              {user?.hasPassword ? 'Change Password' : 'Set Password'}
+            </button>
+          </div>
+
           <div className="flex items-center justify-between py-2 border-b border-line">
             <div>
               <p className="font-medium text-ink flex items-center gap-1.5">
@@ -414,7 +518,7 @@ export const ProfilePage: React.FC = () => {
             {user?.twoFactorEnabled ? (
               <button
                 type="button"
-                onClick={() => setShow2FaDisableConfirm(true)}
+                onClick={handleInitiateDisable2Fa}
                 data-testid="toggle-2fa-btn"
                 className="px-3 py-1 text-[11px] font-mono uppercase border border-ok bg-ok/10 text-ok hover:bg-red-50 hover:border-danger hover:text-danger transition-colors group cursor-pointer"
                 title="Click to Disable 2FA"
@@ -425,7 +529,7 @@ export const ProfilePage: React.FC = () => {
             ) : (
               <button
                 type="button"
-                onClick={() => setShow2FaSetupModal(true)}
+                onClick={handleInitiateEnable2Fa}
                 data-testid="toggle-2fa-btn"
                 className="px-3 py-1 text-[11px] font-mono uppercase border border-ink bg-ink text-paper hover:bg-ink/85 transition-colors cursor-pointer"
               >
@@ -482,13 +586,36 @@ export const ProfilePage: React.FC = () => {
         description="This will remove Google Authenticator protection from your RE-Thread account."
         className="max-w-md"
       >
-        <div className="space-y-4 pt-2">
+        <form onSubmit={handleDisable2FaConfirm} className="space-y-4 pt-2">
           <div className="p-3 bg-red-50/70 border border-red-200 text-xs text-danger flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <p>
               Your account will no longer require a 6-digit verification code when logging in. We strongly recommend keeping 2FA enabled for account safety.
             </p>
           </div>
+
+          {user?.hasPassword && (
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-mono uppercase text-muted tracking-wider">
+                Enter your password to confirm
+              </label>
+              <Input
+                type="password"
+                placeholder="Account password"
+                value={disablePasswordInput}
+                onChange={(e) => {
+                  setDisablePasswordInput(e.target.value);
+                  setDisablePasswordError('');
+                }}
+                className="w-full text-xs font-mono"
+                autoComplete="current-password"
+                required
+              />
+              {disablePasswordError && (
+                <p className="text-[11px] text-danger">{disablePasswordError}</p>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-2">
             <Button
@@ -500,18 +627,75 @@ export const ProfilePage: React.FC = () => {
               Keep Enabled
             </Button>
             <Button
-              type="button"
+              type="submit"
               variant="primary"
               size="sm"
               className="bg-danger hover:bg-danger/90 border-danger text-paper"
               isLoading={disabling2Fa}
-              onClick={handleDisable2FaConfirm}
             >
               Disable 2FA
             </Button>
           </div>
-        </div>
+        </form>
       </Modal>
+
+      {/* Password Verification before 2FA Setup Modal */}
+      <Modal
+        open={showEnable2FaVerifyPassword}
+        onOpenChange={setShowEnable2FaVerifyPassword}
+        title="Verify Password to Enable 2FA"
+        description="For your security, confirm your password before setting up two-factor authentication."
+        className="max-w-md"
+      >
+        <form onSubmit={handleVerifyPasswordToEnable2Fa} className="space-y-4 pt-2">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-mono uppercase text-muted tracking-wider">
+              Account Password
+            </label>
+            <Input
+              type="password"
+              placeholder="Enter your current password"
+              value={enablePasswordInput}
+              onChange={(e) => {
+                setEnablePasswordInput(e.target.value);
+                setEnablePasswordError('');
+              }}
+              className="w-full text-xs font-mono"
+              autoComplete="current-password"
+              required
+              autoFocus
+            />
+            {enablePasswordError && (
+              <p className="text-[11px] text-danger">{enablePasswordError}</p>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowEnable2FaVerifyPassword(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={verifyingEnablePassword}
+            >
+              Continue to 2FA Setup
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Set or Change Password Modal */}
+      <SetPasswordModal
+        open={showSetPasswordModal}
+        onOpenChange={setShowSetPasswordModal}
+      />
 
       {/* One-Time Backup Codes Modal */}
       <Modal

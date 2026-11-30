@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
 import { ScrollToTop } from '@/shared/layout';
+import { SetPasswordPromptBanner } from '@/features/auth/components/SetPasswordPromptBanner';
 import {
   LayoutDashboard,
   Tag,
@@ -27,6 +28,7 @@ export function SellerLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink font-sans">
       <ScrollToTop />
+      <SetPasswordPromptBanner />
       {/* Top Header */}
       <header className="border-b border-line bg-mist/60 sticky top-0 z-40 backdrop-blur">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">

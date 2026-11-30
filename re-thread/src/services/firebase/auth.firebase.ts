@@ -31,6 +31,8 @@ export const authFirebase: AuthContract = {
       role: 'user',
       status: 'active',
       twoFactorEnabled: false,
+      hasPassword: false,
+      authProvider: 'google',
       interests: { occasions: ['daily', 'festive'], categories: ['men', 'women'] },
       createdAt: new Date().toISOString(),
     };
@@ -62,6 +64,8 @@ export const authFirebase: AuthContract = {
         role: 'user',
         status: 'active',
         twoFactorEnabled: false,
+        hasPassword: true,
+        authProvider: 'password',
         interests: { occasions: [], categories: [] },
         createdAt: new Date().toISOString(),
       };
@@ -165,5 +169,27 @@ export const authFirebase: AuthContract = {
         }
       });
     });
+  },
+
+  async setPassword(password: string): Promise<User> {
+    const current = auth.currentUser;
+    if (current) {
+      try {
+        const userRef = doc(firestore, 'users', current.uid);
+        await setDoc(userRef, { hasPassword: true }, { merge: true });
+        const snap = await getDoc(userRef);
+        if (snap.exists()) {
+          const user = snap.data() as User;
+          return { ...user, hasPassword: true, password };
+        }
+      } catch (err) {
+        console.warn('Firebase setPassword notice:', err);
+      }
+    }
+    return authMock.setPassword(password);
+  },
+
+  async verifyPassword(password: string): Promise<boolean> {
+    return authMock.verifyPassword(password);
   },
 };

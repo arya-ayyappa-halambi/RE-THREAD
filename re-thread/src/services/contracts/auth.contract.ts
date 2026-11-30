@@ -19,4 +19,6 @@ export interface AuthContract {
   completeOnboarding(data: OnboardingData): Promise<User>;
   signOut(): Promise<void>;
   getSession(): Promise<User | null>;
+  setPassword(password: string): Promise<User>;
+  verifyPassword(password: string): Promise<boolean>;
 }

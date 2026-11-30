@@ -74,16 +74,11 @@ export const AuthPage: React.FC = () => {
         type: 'info',
         message: `Welcome ${user.name || user.email}! Please set up your delivery address and style preferences.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Google sign-in error:', err);
-      const fallbackEmail = 'aryaayyappahalambi@gmail.com';
-      const fallbackName = 'Arya';
-      setEmail(fallbackEmail);
-      setFullName(fallbackName);
-      setStep('onboarding');
       addToast({
-        type: 'info',
-        message: 'Google Account connected: Arya. Please set up your delivery address and style preferences.',
+        type: 'error',
+        message: 'Google Sign-In was cancelled or failed. You can sign in or set a password using email below.',
       });
     }
   };

@@ -7,6 +7,7 @@ import { AuthStepOtp } from './AuthStepOtp';
 import { AuthStepTwoFactor } from './AuthStepTwoFactor';
 import { AuthStepOnboarding, type OnboardingData } from './AuthStepOnboarding';
 import { useAuthStore } from '@/stores/auth.store';
+import { useUIStore } from '@/stores/ui.store';
 import { useActivityStore } from '@/stores/activity.store';
 import { ROUTES } from '@/config/routes';
 import type { User } from '@/shared/types';
@@ -29,6 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { user: currentAuthUser, setUser } = useAuthStore();
+  const { addToast } = useUIStore();
   const { track, clearActivity, setConsent } = useActivityStore();
 
   const [step, setStep] = useState<AuthWizardStep>('credentials');
@@ -77,10 +79,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       setStep('onboarding');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Google sign-in error:', err);
-      setEmail('aryaayyappahalambi@gmail.com');
-      setStep('onboarding');
+      addToast({
+        type: 'error',
+        message: 'Google Sign-In was cancelled or failed. You can sign in or set a password using email below.',
+      });
     }
   };
 
