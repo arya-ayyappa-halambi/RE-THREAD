@@ -20,17 +20,25 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
 
   if (dismissed) return null;
 
-  // If signed in, show member status/browse prompt instead of asking them to sign up
-  const displayMessage = message ?? (
+  // Responsive copy: clean and non-overflowing on mobile viewports
+  const desktopMessage = message ?? (
     user
-      ? `Free courier on orders over ₹999 across Bengaluru`
+      ? 'Free courier on orders over ₹999 across Bengaluru'
       : 'Free courier over ₹999 across Bengaluru'
   );
 
-  const displayLinkText = linkText ?? (
+  const mobileMessage = message ?? 'Free courier over ₹999 in Bengaluru';
+
+  const desktopLinkText = linkText ?? (
     user
       ? 'Explore New Arrivals'
       : 'Sign up for early drops'
+  );
+
+  const mobileLinkText = linkText ?? (
+    user
+      ? 'Explore'
+      : 'Sign Up'
   );
 
   const displayLinkHref = linkHref ?? (
@@ -41,25 +49,27 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
     <div
       role="banner"
       data-testid="announcement-bar"
-      className="bg-ink text-paper text-xs py-2 px-4 flex items-center justify-between select-none"
+      className="bg-ink text-paper text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 sm:px-4 flex items-center justify-between select-none"
     >
-      <div className="hidden sm:block w-16" />
+      <div className="hidden sm:block w-16 shrink-0" />
 
-      <div className="flex-1 flex items-center justify-center text-center gap-1.5 font-normal tracking-wide">
+      <div className="flex-1 flex items-center justify-center text-center gap-1 sm:gap-1.5 font-normal tracking-wide min-w-0">
         {user && <Sparkles className="w-3 h-3 text-amber-300 inline shrink-0" />}
-        <span>{displayMessage}</span>
-        <span className="hidden sm:inline">·</span>
+        <span className="hidden sm:inline truncate">{desktopMessage}</span>
+        <span className="sm:hidden truncate">{mobileMessage}</span>
+        <span className="text-paper/40">·</span>
         <Link
           to={displayLinkHref}
           data-testid="announcement-link"
-          className="underline hover:text-mist inline-flex items-center gap-0.5 font-medium ml-1 cursor-pointer transition-colors"
+          className="underline hover:text-mist inline-flex items-center gap-0.5 font-medium cursor-pointer transition-colors shrink-0"
         >
-          {displayLinkText}
-          <ArrowRight className="h-3 w-3 inline ml-0.5" />
+          <span className="hidden sm:inline">{desktopLinkText}</span>
+          <span className="sm:hidden">{mobileLinkText}</span>
+          <ArrowRight className="h-2.5 w-2.5 sm:h-3 sm:w-3 inline" />
         </Link>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-1">
         <span className="text-[11px] font-mono text-muted/80 tracking-wider hidden sm:inline">
           INR ₹
         </span>
@@ -67,10 +77,10 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
           type="button"
           onClick={() => setDismissed(true)}
           data-testid="announcement-dismiss"
-          className="sm:hidden text-muted hover:text-paper p-0.5 focus-visible:outline-none"
+          className="text-paper/60 hover:text-paper p-1 focus-visible:outline-none"
           aria-label="Dismiss banner"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
         </button>
       </div>
     </div>

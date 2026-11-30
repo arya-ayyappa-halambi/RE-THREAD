@@ -35,14 +35,14 @@ export const Header: React.FC = () => {
   return (
     <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-line select-none">
       {/* Main Bar */}
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
         {/* Left: Mobile Hamburger or Desktop Primary Nav */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 sm:gap-6">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             data-testid="header-mobile-menu-btn"
-            className="md:hidden p-1.5 -ml-1.5 text-ink hover:text-muted focus-visible:outline-none"
+            className="md:hidden p-1.5 -ml-1 text-ink hover:text-muted focus-visible:outline-none"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -107,15 +107,16 @@ export const Header: React.FC = () => {
           <Link
             to={ROUTES.HOME}
             data-testid="header-logo"
-            className="inline-flex items-center gap-2 text-xl sm:text-2xl font-light tracking-[0.22em] uppercase text-ink hover:opacity-85 transition-opacity"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-lg sm:text-2xl font-light tracking-[0.2em] sm:tracking-[0.22em] uppercase text-ink hover:opacity-85 transition-opacity"
           >
-            <ReThreadLogo size={22} className="text-ink shrink-0" />
+            <ReThreadLogo size={20} className="text-ink shrink-0 sm:hidden" />
+            <ReThreadLogo size={22} className="text-ink shrink-0 hidden sm:inline-block" />
             <span>RE-THREAD</span>
           </Link>
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="flex items-center gap-2 sm:gap-6">
           <button
             type="button"
             onClick={() => navigate(ROUTES.SEARCH)}
