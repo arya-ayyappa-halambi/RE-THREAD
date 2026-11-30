@@ -169,4 +169,26 @@ describe('Phase 9: Profile and Grievances Acceptance Criteria', () => {
     const settled = await rentals.payDues('rental-overdue-1');
     expect(settled.dues.every((d) => d.paid)).toBe(true);
   });
+
+  it('resolves item name and product_id for order-linked grievance tickets', async () => {
+    const ticket = await support.createTicket({
+      orderId: 'order-ret-1',
+      type: 'quality',
+      description: 'Minor thread pull observed on hemline.',
+      photos: ['/mock/kurta.jpg'],
+    });
+
+    expect(ticket.orderId).toBe('order-ret-1');
+    const orders = db.get<Order[]>('orders') ?? [];
+    const matchedOrder = orders.find((o) => o.id === ticket.orderId);
+    expect(matchedOrder).toBeDefined();
+
+    const listingId = matchedOrder?.groups[0]?.listingIds[0];
+    expect(listingId).toBe('list-returnable');
+
+    const listings = db.get<Listing[]>('listings') ?? [];
+    const listing = listings.find((l) => l.id === listingId);
+    expect(listing?.title).toBe('FabIndia Linen Kurta');
+    expect(listing?.id).toBe('list-returnable');
+  });
 });

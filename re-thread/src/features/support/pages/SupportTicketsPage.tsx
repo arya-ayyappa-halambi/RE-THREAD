@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { support as supportService } from '@/services';
-import type { Ticket } from '@/shared/types';
+import { support as supportService, orders as ordersService, catalog, db } from '@/services';
+import type { Ticket, Order, Listing } from '@/shared/types';
 import { Button, Badge, Skeleton, EmptyState } from '@/shared/ui';
 import { ROUTES } from '@/config/routes';
 import { PlusCircle, LifeBuoy, AlertCircle, CheckCircle2, ChevronRight, RotateCcw } from 'lucide-react';
@@ -9,13 +9,46 @@ import { PlusCircle, LifeBuoy, AlertCircle, CheckCircle2, ChevronRight, RotateCc
 export const SupportTicketsPage: React.FC = () => {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [ticketProducts, setTicketProducts] = useState<Record<string, { title: string; productId: string }>>({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'open' | 'escalated' | 'resolved'>('all');
 
   useEffect(() => {
     let active = true;
     supportService.listTickets()
-      .then((data) => { if (active) setTickets(data); })
+      .then(async (data) => {
+        if (!active) return;
+        setTickets(data);
+
+        // Resolve order garments for tickets
+        try {
+          const allOrders = await ordersService.list().catch(() => db.get<Order[]>('orders') ?? []);
+          const productMap: Record<string, { title: string; productId: string }> = {};
+
+          for (const t of data) {
+            if (t.orderId) {
+              const matched = allOrders.find((o) => o.id === t.orderId || o.code === t.orderId);
+              if (matched && matched.groups.length > 0) {
+                const pId = matched.groups[0]?.listingIds[0];
+                if (pId) {
+                  const local = (db.get<Listing[]>('listings') ?? []).find((l) => l.id === pId);
+                  if (local) {
+                    productMap[t.id] = { title: local.title, productId: pId };
+                  } else {
+                    const fetched = await catalog.getListing(pId).catch(() => null);
+                    if (fetched) {
+                      productMap[t.id] = { title: fetched.title, productId: pId };
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if (active) setTicketProducts(productMap);
+        } catch {
+          // ignore
+        }
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -91,9 +124,18 @@ export const SupportTicketsPage: React.FC = () => {
                   )}
                 </div>
                 <p className="text-xs text-ink line-clamp-1">{t.description}</p>
-                <p className="text-[11px] text-muted">
-                  {t.orderId ? `Order Ref: ${t.orderId}` : t.rentalId ? `Rental Ref: ${t.rentalId}` : 'Direct Grievance'} · {t.messages.length} message(s)
-                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted font-mono">
+                  {ticketProducts[t.id] && (
+                    <span className="text-ink font-medium">
+                      Item: {ticketProducts[t.id]?.title} [ID: {ticketProducts[t.id]?.productId}]
+                    </span>
+                  )}
+                  <span>
+                    {t.orderId ? `Order Ref: ${t.orderId}` : t.rentalId ? `Rental Ref: ${t.rentalId}` : 'Direct Grievance'}
+                  </span>
+                  <span>·</span>
+                  <span>{t.messages.length} message(s)</span>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">

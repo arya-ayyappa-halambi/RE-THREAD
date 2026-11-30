@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { support as supportService } from '@/services';
-import type { Ticket } from '@/shared/types';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { support as supportService, orders as ordersService, catalog, db } from '@/services';
+import type { Ticket, Order, Listing } from '@/shared/types';
 import { Button, Badge, Skeleton } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { ROUTES } from '@/config/routes';
-import { ArrowLeft, Send, ShieldAlert, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Send, ShieldAlert, RotateCcw, CheckCircle2, ShoppingBag, ExternalLink } from 'lucide-react';
 
 export const TicketDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addToast } = useUIStore();
   const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [linkedOrder, setLinkedOrder] = useState<Order | null>(null);
+  const [orderGarments, setOrderGarments] = useState<Listing[]>([]);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [escalating, setEscalating] = useState(false);
@@ -29,6 +31,43 @@ export const TicketDetailPage: React.FC = () => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id, navigate, addToast]);
+
+  useEffect(() => {
+    if (!ticket?.orderId) return;
+    let active = true;
+
+    ordersService.list().then(async (allOrders) => {
+      if (!active) return;
+      const foundOrder =
+        allOrders.find((o) => o.id === ticket.orderId || o.code === ticket.orderId) ??
+        (db.get<Order[]>('orders') ?? []).find((o) => o.id === ticket.orderId || o.code === ticket.orderId);
+
+      if (foundOrder) {
+        setLinkedOrder(foundOrder);
+        const itemIds = foundOrder.groups.flatMap((g) => g.listingIds);
+        if (itemIds.length > 0) {
+          const results = await Promise.allSettled(itemIds.map((itemId) => catalog.getListing(itemId)));
+          if (!active) return;
+          const garments: Listing[] = [];
+          const fallbackListings = db.get<Listing[]>('listings') ?? [];
+          results.forEach((r, idx) => {
+            const itemId = itemIds[idx];
+            if (r.status === 'fulfilled' && r.value) {
+              garments.push(r.value);
+            } else {
+              const fb = fallbackListings.find((l) => l.id === itemId);
+              if (fb) garments.push(fb);
+            }
+          });
+          setOrderGarments(garments);
+        }
+      }
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [ticket?.orderId]);
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,9 +163,88 @@ export const TicketDetailPage: React.FC = () => {
 
         <div className="text-xs text-muted font-mono pt-1 border-t border-line flex flex-wrap gap-4">
           <span>Seller ID: {ticket.sellerId}</span>
-          {ticket.orderId && <span>Order: {ticket.orderId}</span>}
+          {ticket.orderId && <span>Order: {linkedOrder?.code ?? ticket.orderId}</span>}
           {ticket.rentalId && <span>Rental: {ticket.rentalId}</span>}
         </div>
+
+        {/* Linked Garments with Product IDs and Direct Links */}
+        {(orderGarments.length > 0 || (ticket.orderId && linkedOrder)) && (
+          <div className="pt-3 border-t border-line space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] font-mono text-muted uppercase tracking-wider">
+              <span className="flex items-center gap-1.5 font-medium text-ink">
+                <ShoppingBag className="w-3.5 h-3.5" /> Order Garments ({orderGarments.length})
+              </span>
+              <span>Ref: {linkedOrder?.code ?? ticket.orderId}</span>
+            </div>
+
+            {orderGarments.length > 0 ? (
+              <div className="divide-y divide-line/60 bg-mist/20 p-2.5 border border-line">
+                {orderGarments.map((listing) => {
+                  const listingUrl = (listing.kind === 'rent'
+                    ? ROUTES.RENT_DETAIL.replace(':id', listing.id)
+                    : ROUTES.PRODUCT.replace(':id', listing.id)) + '#content';
+
+                  return (
+                    <div key={listing.id} className="pt-2 first:pt-0 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Link
+                          to={listingUrl}
+                          className="shrink-0 w-11 h-13 bg-mist border border-line overflow-hidden hover:opacity-90 transition-opacity"
+                        >
+                          <img
+                            src={listing.images[0] || '/placeholder-garment.jpg'}
+                            alt={listing.title}
+                            className="w-full h-full object-cover"
+                          />
+                        </Link>
+                        <div className="min-w-0 space-y-0.5">
+                          <Link
+                            to={listingUrl}
+                            className="font-medium text-ink hover:underline flex items-center gap-1 truncate text-xs"
+                          >
+                            <span className="truncate">{listing.title}</span>
+                            <ExternalLink className="w-3 h-3 text-muted shrink-0" />
+                          </Link>
+                          <div className="flex items-center flex-wrap gap-2 text-[11px] font-mono text-muted">
+                            <span className="text-ink font-semibold">Product ID: {listing.id}</span>
+                            {listing.code && (
+                              <>
+                                <span>•</span>
+                                <span>Code: {listing.code}</span>
+                              </>
+                            )}
+                            {listing.brand && (
+                              <>
+                                <span>•</span>
+                                <span>{listing.brand}</span>
+                              </>
+                            )}
+                            {listing.size && (
+                              <>
+                                <span>•</span>
+                                <span>Size: {listing.size}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-mono font-medium text-ink">₹{listing.price}</div>
+                        <Link
+                          to={listingUrl}
+                          className="text-[10px] uppercase font-mono text-ink underline tracking-wider hover:text-muted inline-flex items-center gap-0.5"
+                        >
+                          View Listing →
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
 
       {/* Message Thread */}
