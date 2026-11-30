@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { seller as sellerService } from '@/services';
 import type { EarningsSummary } from '@/services/contracts/seller.contract';
-import { Skeleton } from '@/shared/ui';
+import { Badge, Skeleton } from '@/shared/ui';
 import { formatINR } from '@/shared/lib/format';
-import { IndianRupee, ArrowDownRight, FileText, CheckCircle2 } from 'lucide-react';
+import { ROUTES } from '@/config/routes';
+import {
+  IndianRupee,
+  ArrowDownRight,
+  FileText,
+  CheckCircle2,
+  ExternalLink,
+  ArrowRight,
+  Sparkles,
+  ShoppingBag,
+  Clock,
+} from 'lucide-react';
 
 export const SellerEarningsPage: React.FC = () => {
   const [data, setData] = useState<EarningsSummary | null>(null);
@@ -83,21 +95,146 @@ export const SellerEarningsPage: React.FC = () => {
           <span className="text-xs text-muted font-mono">Bengaluru Automated NEFT</span>
         </div>
 
-        <div className="divide-y divide-line/60 text-xs">
-          {data?.statement.map((row, idx) => (
-            <div key={idx} className="py-3 flex items-center justify-between gap-4">
-              <div>
-                <p className="font-medium text-ink">{row.description}</p>
-                <p className="text-[11px] text-muted font-mono">{row.date}</p>
+        <div className="divide-y divide-line/60">
+          {data?.statement.map((row, idx) => {
+            const isSettled = row.status === 'settled' || !row.status;
+
+            return (
+              <div key={row.id ?? idx} className="py-4 space-y-3">
+                {/* Statement Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-medium text-ink">{row.description}</p>
+                      <Badge
+                        variant={isSettled ? 'ok' : 'warn'}
+                        size="sm"
+                      >
+                        {isSettled ? (
+                          <span className="inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3 text-ok" /> Settled
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-warn" /> Dispatched / In-Transit
+                          </span>
+                        )}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted font-mono mt-0.5">
+                      Date: {row.date} {row.orderCode ? `· Order Ref: #${row.orderCode}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <span className="font-mono font-medium text-ok flex items-center gap-1 text-sm sm:justify-end">
+                      <ArrowDownRight className="w-3.5 h-3.5" /> +{formatINR(row.amount)}
+                    </span>
+                    {row.grossAmount !== undefined && row.platformFee !== undefined ? (
+                      <span className="text-[11px] text-muted font-mono block">
+                        Gross: {formatINR(row.grossAmount)} · Platform Fee: −{formatINR(row.platformFee)}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-muted uppercase font-mono">
+                        {isSettled ? 'Settled to Bank' : 'Pending Delivery'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Products Detail with Direct Href Link */}
+                {row.items && row.items.length > 0 && (
+                  <div className="bg-mist/20 border border-line divide-y divide-line/40">
+                    {row.items.map((item, itemIdx) => {
+                      const listingUrl = item.kind === 'rent'
+                        ? ROUTES.RENT_DETAIL.replace(':id', item.listingId)
+                        : ROUTES.PRODUCT.replace(':id', item.listingId);
+
+                      return (
+                        <div
+                          key={`${item.listingId}-${itemIdx}`}
+                          className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Link
+                              to={listingUrl}
+                              className="w-12 h-14 sm:w-14 sm:h-16 bg-mist overflow-hidden shrink-0 border border-line hover:opacity-90 transition-opacity flex items-center justify-center"
+                              title="Click to view listing"
+                            >
+                              {item.images?.[0] ? (
+                                <img
+                                  src={item.images[0]}
+                                  alt={item.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ShoppingBag className="w-4 h-4 text-muted" />
+                              )}
+                            </Link>
+
+                            <div className="min-w-0 space-y-0.5">
+                              <Link
+                                to={listingUrl}
+                                data-testid={`earnings-listing-link-${item.listingId}`}
+                                className="text-xs sm:text-sm font-medium text-ink hover:underline line-clamp-1 inline-flex items-center gap-1.5 group"
+                              >
+                                <span>{item.title}</span>
+                                <ExternalLink className="w-3 h-3 text-muted group-hover:text-ink shrink-0" />
+                              </Link>
+
+                              <div className="flex items-center gap-2 flex-wrap text-[11px] text-muted font-mono">
+                                {item.brand && <span className="text-ink font-medium">{item.brand}</span>}
+                                {item.brand && <span>·</span>}
+                                {item.size && <span>Size: {item.size}</span>}
+                                {item.code && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="inline-flex items-center gap-0.5 text-ink bg-mist px-1 py-0.5">
+                                      <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                                      {item.code}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center shrink-0 gap-1 pl-15 sm:pl-0">
+                            <div className="text-right text-xs font-mono">
+                              <span className="text-muted">Item: {formatINR(item.price)}</span>
+                              <span className="text-sale ml-2">
+                                Fee ({(item.feeRate * 100).toFixed(0)}%): −{formatINR(item.feeAmount)}
+                              </span>
+                              <span className="text-ok font-medium ml-2">
+                                = +{formatINR(item.netPayout)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {row.orderId && (
+                                <Link
+                                  to={ROUTES.ORDER_DETAIL.replace(':id', row.orderId)}
+                                  className="text-[10px] font-mono uppercase tracking-wider text-muted hover:text-ink hover:underline"
+                                >
+                                  Order Tracking
+                                </Link>
+                              )}
+                              <Link
+                                to={listingUrl}
+                                className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-ink hover:text-muted hover:underline"
+                              >
+                                <span>View Listing</span>
+                                <ArrowRight className="w-2.5 h-2.5" />
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <div className="text-right">
-                <span className="font-mono font-medium text-ok flex items-center gap-1">
-                  <ArrowDownRight className="w-3.5 h-3.5" /> +{formatINR(row.amount)}
-                </span>
-                <span className="text-[10px] text-muted uppercase font-mono">Settled</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

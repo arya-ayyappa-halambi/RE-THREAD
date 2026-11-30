@@ -14,11 +14,39 @@ export interface SellerDashboard {
   }[];
 }
 
+export interface StatementProductItem {
+  listingId: string;
+  title: string;
+  images?: string[];
+  brand?: string;
+  size?: string;
+  condition?: string;
+  code?: string;
+  kind?: 'sale' | 'rent';
+  price: number;
+  feeRate: number;
+  feeAmount: number;
+  netPayout: number;
+}
+
+export interface StatementItem {
+  id?: string;
+  orderId?: string;
+  orderCode?: string;
+  date: string;
+  description: string;
+  amount: number;
+  grossAmount?: number;
+  platformFee?: number;
+  status?: 'settled' | 'dispatched' | 'pending';
+  items?: StatementProductItem[];
+}
+
 export interface EarningsSummary {
   totalPayout: number;
   pendingPayout: number;
-  feeBreakdown: { label: string; amount: number }[];
-  statement: { date: string; description: string; amount: number }[];
+  feeBreakdown: { label: string; amount: number; rate?: number }[];
+  statement: StatementItem[];
 }
 
 export interface ReturnDecision {

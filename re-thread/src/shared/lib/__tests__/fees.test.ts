@@ -43,5 +43,18 @@ describe('Platform Fee & Payout Business Rules', () => {
     expect(platformFee).toBe(450);
     expect(payout).toBe(2550);
   });
+
+  it('guarantees arithmetic consistency: gross amount equals platformFee + payout', () => {
+    const testCases = [
+      { amount: 1899, kind: 'sale' as const, returns: true },
+      { amount: 999, kind: 'sale' as const, returns: false },
+      { amount: 5100, kind: 'rental' as const, returns: false },
+    ];
+
+    testCases.forEach(({ amount, kind, returns }) => {
+      const { platformFee, payout } = computeSellerPayout(amount, kind, returns);
+      expect(platformFee + payout).toBe(amount);
+    });
+  });
 });
 

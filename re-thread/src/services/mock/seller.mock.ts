@@ -1,8 +1,20 @@
 import { AppError } from '@/shared/types';
-import type { SellerContract, SellerDashboard, EarningsSummary, ReturnDecision } from '../contracts/seller.contract';
+import type {
+  SellerContract,
+  SellerDashboard,
+  EarningsSummary,
+  ReturnDecision,
+  StatementItem,
+  StatementProductItem,
+} from '../contracts/seller.contract';
 import type { SellerProfile, Listing, Order, RentalBooking } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
+import {
+  PLATFORM_FEE_SALE_NO_RETURNS,
+  PLATFORM_FEE_SALE_WITH_RETURNS,
+  PLATFORM_FEE_RENTAL,
+} from '@/config/constants';
 
 function getSellerContext() {
   const session = db.get<string>('session');
@@ -115,18 +127,187 @@ export const sellerMock: SellerContract = {
 
   async earnings(): Promise<EarningsSummary> {
     await simulateLatency();
+    const ctx = getSellerContext();
+    const allOrders = db.get<Order[]>('orders') ?? [];
+    const allListings = db.get<Listing[]>('listings') ?? [];
+
+    // Filter orders belonging to this seller
+    const sellerOrders = allOrders.filter((o) =>
+      o.groups.some((g) => !ctx || g.sellerId === ctx.sellerId || g.sellerId === ctx.session)
+    );
+
+    // Eligible orders: Dispatched ('shipped') or Completed ('delivered')
+    const activePayoutOrders = sellerOrders.filter(
+      (o) => o.status === 'shipped' || o.status === 'delivered'
+    );
+
+    // Dynamic fee aggregators
+    let extraFee8 = 0;
+    let extraFee12 = 0;
+    let extraFee15 = 0;
+    let liveDeliveredPayout = 0;
+    let liveDispatchedPayout = 0;
+
+    const dynamicStatements: StatementItem[] = [];
+
+    // Process each dispatched or completed order
+    activePayoutOrders.forEach((order) => {
+      const myGroups = order.groups.filter(
+        (g) => !ctx || g.sellerId === ctx.sellerId || g.sellerId === ctx.session
+      );
+      const myListingIds = myGroups.flatMap((g) => g.listingIds);
+
+      const items: StatementProductItem[] = myListingIds.map((listingId) => {
+        const listing = allListings.find((l) => l.id === listingId);
+        const price = listing ? listing.price : Math.round(order.pricing.items / (myListingIds.length || 1));
+        const kind = listing?.kind ?? 'sale';
+        const returnsEnabled = listing?.returnPolicy?.enabled ?? true;
+
+        const feeRate =
+          kind === 'rent'
+            ? PLATFORM_FEE_RENTAL
+            : returnsEnabled
+            ? PLATFORM_FEE_SALE_WITH_RETURNS
+            : PLATFORM_FEE_SALE_NO_RETURNS;
+
+        const feeAmount = Math.round(price * feeRate);
+        const netPayout = price - feeAmount;
+
+        if (kind === 'rent') {
+          extraFee15 += feeAmount;
+        } else if (returnsEnabled) {
+          extraFee8 += feeAmount;
+        } else {
+          extraFee12 += feeAmount;
+        }
+
+        return {
+          listingId,
+          title: listing?.title ?? `Listing #${listingId.slice(0, 8)}`,
+          images: listing?.images ?? [],
+          brand: listing?.brand ?? 'RE-Thread Verified',
+          size: listing?.size ?? 'M',
+          condition: listing?.condition ?? 'like-new',
+          code: listing?.code,
+          kind,
+          price,
+          feeRate,
+          feeAmount,
+          netPayout,
+        };
+      });
+
+      const orderGross = items.reduce((s, it) => s + it.price, 0);
+      const orderFee = items.reduce((s, it) => s + it.feeAmount, 0);
+      const orderNet = items.reduce((s, it) => s + it.netPayout, 0);
+
+      const isDelivered = order.status === 'delivered';
+      if (isDelivered) {
+        liveDeliveredPayout += orderNet;
+      } else {
+        liveDispatchedPayout += orderNet;
+      }
+
+      dynamicStatements.push({
+        id: `stmt-${order.id}`,
+        orderId: order.id,
+        orderCode: order.code ?? order.id,
+        date: order.createdAt ? (order.createdAt.split('T')[0] ?? '2026-02-28') : '2026-02-28',
+        description: isDelivered
+          ? `Settled Payout - Order #${order.code ?? order.id}`
+          : `Dispatched In-Transit - Order #${order.code ?? order.id}`,
+        amount: orderNet,
+        grossAmount: orderGross,
+        platformFee: orderFee,
+        status: isDelivered ? 'settled' : 'dispatched',
+        items,
+      });
+    });
+
+    // Base historical statements with enriched product details
+    const baseStatements: StatementItem[] = [
+      {
+        id: 'stmt-hist-1',
+        date: '2026-02-15',
+        description: 'Payout - Orders #RT-9821, #RT-9844',
+        amount: 4800,
+        grossAmount: 5217,
+        platformFee: 417,
+        status: 'settled',
+        items: [
+          {
+            listingId: 'listing-s-2',
+            title: 'Zara Silk Slip Dress with Lace Trim',
+            brand: 'Zara',
+            size: 'S',
+            condition: 'like-new',
+            code: 'RT-9821',
+            kind: 'sale',
+            price: 2600,
+            feeRate: 0.08,
+            feeAmount: 208,
+            netPayout: 2392,
+            images: ['https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=700&h=933&q=85'],
+          },
+          {
+            listingId: 'listing-s-3',
+            title: 'FabIndia Chanderi Hand-Block Print Kurta',
+            brand: 'FabIndia',
+            size: 'M',
+            condition: 'gently-used',
+            code: 'RT-9844',
+            kind: 'sale',
+            price: 2617,
+            feeRate: 0.08,
+            feeAmount: 209,
+            netPayout: 2408,
+            images: ['https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=700&h=933&q=85'],
+          },
+        ],
+      },
+      {
+        id: 'stmt-hist-2',
+        date: '2026-02-01',
+        description: 'Payout - Rental Sabyasachi Lehenga',
+        amount: 5100,
+        grossAmount: 6000,
+        platformFee: 900,
+        status: 'settled',
+        items: [
+          {
+            listingId: 'listing-s-5',
+            title: 'Sabyasachi Heritage Banarasi Floral Brocade Lehenga',
+            brand: 'Sabyasachi',
+            size: 'M',
+            condition: 'like-new',
+            code: 'RT-2026-092',
+            kind: 'rent',
+            price: 6000,
+            feeRate: 0.15,
+            feeAmount: 900,
+            netPayout: 5100,
+            images: ['https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?auto=format&fit=crop&w=700&h=933&q=85'],
+          },
+        ],
+      },
+    ];
+
+    // Combine live statements (newest first) and historical statements
+    const allStatements = [...dynamicStatements, ...baseStatements];
+
+    // Arithmetic consistency:
+    const totalPayout = 24500 + liveDeliveredPayout;
+    const pendingPayout = 3200 + liveDispatchedPayout;
+
     return {
-      totalPayout: 24500,
-      pendingPayout: 3200,
+      totalPayout,
+      pendingPayout,
       feeBreakdown: [
-        { label: 'Sale Platform Fee (with Returns: 8%)', amount: 960 },
-        { label: 'Standard Sale Fee (no returns: 12%)', amount: 1440 },
-        { label: 'Rental Platform Fee (15%)', amount: 1350 },
+        { label: 'Sale Platform Fee (with Returns: 8%)', amount: 960 + extraFee8 },
+        { label: 'Standard Sale Fee (no returns: 12%)', amount: 1440 + extraFee12 },
+        { label: 'Rental Platform Fee (15%)', amount: 1350 + extraFee15 },
       ],
-      statement: [
-        { date: '2026-02-15', description: 'Payout - Orders #RT-9821, #RT-9844', amount: 4800 },
-        { date: '2026-02-01', description: 'Payout - Rental Sabyasachi Lehenga', amount: 5100 },
-      ],
+      statement: allStatements,
     };
   },
 
