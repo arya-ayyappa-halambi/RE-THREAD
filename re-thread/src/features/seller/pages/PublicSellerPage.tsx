@@ -23,8 +23,16 @@ export const PublicSellerPage: React.FC = () => {
       .then((data) => {
         if (!active) return;
         setSeller(data);
+        const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
         const allListings = db.get<Listing[]>('listings') ?? [];
-        setListings(allListings.filter((l) => (l.sellerId === data.id || l.sellerId === data.userId) && l.status === 'live'));
+        setListings(
+          allListings.filter(
+            (l) =>
+              (l.sellerId === data.id || l.sellerId === data.userId) &&
+              l.status === 'live' &&
+              !deletedSet.has(l.id)
+          )
+        );
         const allReviews = db.get<Review[]>('reviews') ?? [];
         setReviews(allReviews.filter((r) => r.sellerId === data.id || r.sellerId === data.userId));
       })

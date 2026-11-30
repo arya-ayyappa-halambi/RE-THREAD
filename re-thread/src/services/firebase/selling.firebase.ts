@@ -2,6 +2,7 @@ import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore, sanitizeForFirestore } from './config';
 import type { SellingContract, ListingDraftData } from '../contracts/selling.contract';
 import type { Listing, SellerProfile } from '@/shared/types';
+import { AppError } from '@/shared/types';
 import { sellingMock } from '../mock/selling.mock';
 import { db } from '../mock/db';
 import { ensureCloudImageUrl } from './imageStorage';
@@ -48,7 +49,12 @@ export const sellingFirebase: SellingContract = {
   },
 
   async updateListing(id: string, data: Partial<ListingDraftData>): Promise<Listing> {
-    // If not in local db, sync from Firestore first
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    if (deletedSet.has(id)) {
+      throw new AppError('not-found', `Listing ${id} has been permanently deleted.`);
+    }
+
+    // 1. If not in local db, sync from Firestore first
     const localListings = db.get<Listing[]>('listings') ?? [];
     const existsLocally = localListings.some((l) => l.id === id);
     if (!existsLocally) {
@@ -63,29 +69,60 @@ export const sellingFirebase: SellingContract = {
       }
     }
 
+    // 2. Perform permission check and update locally
     const listing = await sellingMock.updateListing(id, data);
+
+    // 3. Write directly to Cloud Firestore so all users see changes immediately
     try {
       await setDoc(doc(firestore, 'listings', id), sanitizeForFirestore(listing), { merge: true });
+      log.info('sellingFirebase', `✨ Successfully updated listing ${id} in Cloud Firestore!`);
     } catch (err) {
-      log.warn('sellingFirebase', 'Failed to update listing in Firestore', err);
+      log.error('sellingFirebase', 'Failed to update listing in Firestore', err);
+      throw err;
     }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [listing] }));
+    }
+
     return listing;
   },
 
   async deleteListing(id: string): Promise<void> {
-    // 1. Delete document directly from Cloud Firestore
+    // 1. Permanently delete document from Cloud Firestore listings collection
     try {
       await deleteDoc(doc(firestore, 'listings', id));
-      log.info('sellingFirebase', `✨ Successfully deleted listing ${id} from Cloud Firestore!`);
+      log.info('sellingFirebase', `✨ Successfully deleted document ${id} from Cloud Firestore listings!`);
     } catch (err) {
       log.warn('sellingFirebase', 'Failed to delete listing from Firestore', err);
     }
 
-    // 2. Remove from local mock db if cached
+    // 2. Write tombstone to Cloud Firestore deleted_listings collection so it NEVER returns for any user
     try {
+      await setDoc(doc(firestore, 'deleted_listings', id), {
+        id,
+        deletedAt: new Date().toISOString(),
+      });
+      log.info('sellingFirebase', `✨ Successfully marked tombstone ${id} in Cloud Firestore deleted_listings!`);
+    } catch (err) {
+      log.warn('sellingFirebase', 'Failed to write tombstone to Firestore', err);
+    }
+
+    // 3. Purge from local storage and record in local tombstones
+    try {
+      const deleted = db.get<string[]>('deleted_listings') ?? [];
+      db.set('deleted_listings', [...new Set([...deleted, id])]);
+
+      const current = db.get<Listing[]>('listings') ?? [];
+      db.set('listings', current.filter((l) => l.id !== id));
+
       await sellingMock.deleteListing(id);
     } catch (err) {
       log.info('sellingFirebase', 'Mock delete finished or skipped', err);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [] }));
     }
   },
 

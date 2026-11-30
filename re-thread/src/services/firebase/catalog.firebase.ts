@@ -17,6 +17,7 @@ import type {
   ActivitySignals,
 } from '../contracts/catalog.contract';
 import type { Listing, Bundle, Review, Condition, SellerProfile } from '@/shared/types';
+import { AppError } from '@/shared/types';
 import { catalogMock } from '../mock/catalog.mock';
 import { deduplicateListings } from '@/shared/lib/clothingImages';
 import { db } from '../mock/db';
@@ -32,24 +33,37 @@ function countBy<T extends string>(arr: T[]): { value: T; count: number }[] {
 export const catalogFirebase: CatalogContract = {
   async search(params: SearchParams): Promise<SearchResult> {
     try {
-      // 1. Gather all base/mock listings
-      const baseListings = db.get<Listing[]>('listings') ?? INITIAL_LISTINGS;
-      const baseSellers = db.get<SellerProfile[]>('sellers') ?? [];
-      const sellerMap = new Map<string, SellerProfile>(baseSellers.map((s) => [s.id, s]));
+      // 1. Fetch deleted tombstones from local storage and Cloud Firestore
+      const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+      try {
+        const delSnap = await getDocs(collection(firestore, 'deleted_listings'));
+        if (!delSnap.empty) {
+          delSnap.docs.forEach((d) => deletedSet.add(d.id));
+        }
+        db.set('deleted_listings', Array.from(deletedSet));
+      } catch {
+        // Continue if offline
+      }
 
-      // 2. Fetch live listings & sellers from Cloud Firestore
-      let firestoreListings: Listing[] = [];
+      // 2. Fetch all live and modified listings from Cloud Firestore
+      const firestoreDocMap = new Map<string, Listing>();
       try {
         const snap = await getDocs(collection(firestore, 'listings'));
         if (!snap.empty) {
-          firestoreListings = snap.docs
-            .map((d) => d.data() as Listing)
-            .filter((l) => l && l.status === 'live');
+          snap.docs.forEach((d) => {
+            const data = d.data() as Listing;
+            if (data && data.id && !deletedSet.has(data.id)) {
+              firestoreDocMap.set(data.id, data);
+            }
+          });
         }
       } catch {
         // Continue with base listings if Firestore read fails
       }
 
+      // 3. Fetch sellers from Cloud Firestore and local storage
+      const baseSellers = db.get<SellerProfile[]>('sellers') ?? [];
+      const sellerMap = new Map<string, SellerProfile>(baseSellers.map((s) => [s.id, s]));
       try {
         const sellerSnap = await getDocs(collection(firestore, 'sellers'));
         if (!sellerSnap.empty) {
@@ -62,12 +76,22 @@ export const catalogFirebase: CatalogContract = {
         // Continue with base sellers
       }
 
-      // 3. Merge base and Firestore items: Firestore items overwrite base on same ID
-      const mergedMap = new Map<string, Listing>();
-      baseListings.filter((l) => l && l.status === 'live').forEach((item) => mergedMap.set(item.id, item));
-      firestoreListings.forEach((item) => mergedMap.set(item.id, item));
+      // 4. Gather base listings and purge any deleted ones
+      const baseListings = (db.get<Listing[]>('listings') ?? INITIAL_LISTINGS).filter(
+        (l) => l && l.id && !deletedSet.has(l.id)
+      );
 
-      let items = Array.from(mergedMap.values());
+      // 5. Merge base and Firestore items:
+      // - Firestore documents take absolute precedence over base listings with same ID
+      // - Items in deletedSet are NEVER included
+      const mergedMap = new Map<string, Listing>();
+      baseListings.forEach((item) => mergedMap.set(item.id, item));
+      firestoreDocMap.forEach((item, id) => mergedMap.set(id, item));
+
+      // Filter: only show live items in catalog search, strictly excluding deleted items
+      let items = Array.from(mergedMap.values()).filter(
+        (l) => !deletedSet.has(l.id) && l.status === 'live'
+      );
 
       // 4. Keyword Query Search
       if (params.q) {
@@ -258,66 +282,150 @@ export const catalogFirebase: CatalogContract = {
   },
 
   async getListing(id: string): Promise<Listing> {
-    try {
-      const snap = await getDoc(doc(firestore, 'listings', id));
-      if (snap.exists()) return snap.data() as Listing;
-    } catch {
-      // fallback
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    if (deletedSet.has(id)) {
+      throw new AppError('not-found', `Listing ${id} has been permanently deleted.`);
     }
-    return catalogMock.getListing(id);
+
+    try {
+      // 1. Check Cloud Firestore deleted_listings collection
+      const delDoc = await getDoc(doc(firestore, 'deleted_listings', id));
+      if (delDoc.exists()) {
+        deletedSet.add(id);
+        db.set('deleted_listings', Array.from(deletedSet));
+        throw new AppError('not-found', `Listing ${id} has been permanently deleted.`);
+      }
+
+      // 2. Fetch directly from Cloud Firestore listings collection
+      const snap = await getDoc(doc(firestore, 'listings', id));
+      if (snap.exists()) {
+        const item = snap.data() as Listing;
+        if ((item.status as any) === 'deleted') {
+          throw new AppError('not-found', `Listing ${id} has been permanently deleted.`);
+        }
+        return item;
+      }
+    } catch (err: unknown) {
+      if (err instanceof AppError) throw err;
+    }
+
+    // 3. Fallback: check mock only if definitely NOT deleted
+    if (deletedSet.has(id)) {
+      throw new AppError('not-found', `Listing ${id} has been permanently deleted.`);
+    }
+
+    const mockItem = await catalogMock.getListing(id);
+    if (!mockItem || deletedSet.has(mockItem.id)) {
+      throw new AppError('not-found', `Listing ${id} not found.`);
+    }
+    return mockItem;
   },
 
   async getListingByCode(code: string): Promise<Listing> {
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
     try {
       const q = query(collection(firestore, 'listings'), where('code', '==', code), limit(1));
       const snap = await getDocs(q);
-      if (!snap.empty) return snap.docs[0]!.data() as Listing;
-    } catch {
-      // fallback
+      if (!snap.empty) {
+        const item = snap.docs[0]!.data() as Listing;
+        if (deletedSet.has(item.id) || (item.status as any) === 'deleted') {
+          throw new AppError('not-found', `Listing with code ${code} has been deleted.`);
+        }
+        return item;
+      }
+    } catch (err: unknown) {
+      if (err instanceof AppError) throw err;
     }
-    return catalogMock.getListingByCode(code);
+
+    const mockItem = await catalogMock.getListingByCode(code);
+    if (!mockItem || deletedSet.has(mockItem.id)) {
+      throw new AppError('not-found', `Listing code ${code} not found.`);
+    }
+    return mockItem;
   },
 
   async homeFeeds(): Promise<HomeFeeds> {
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    try {
+      const delSnap = await getDocs(collection(firestore, 'deleted_listings'));
+      if (!delSnap.empty) {
+        delSnap.docs.forEach((d) => deletedSet.add(d.id));
+      }
+      db.set('deleted_listings', Array.from(deletedSet));
+    } catch {}
+
     const mockFeeds = await catalogMock.homeFeeds();
+
     try {
       const col = collection(firestore, 'listings');
       const snap = await getDocs(col);
 
-      if (snap.empty) {
-        return mockFeeds;
+      // Map Firestore items to overwrite any base copy with latest edits
+      const firestoreMap = new Map<string, Listing>();
+      if (!snap.empty) {
+        snap.docs.forEach((d) => {
+          const l = d.data() as Listing;
+          if (l && l.id && !deletedSet.has(l.id)) {
+            firestoreMap.set(l.id, l);
+          }
+        });
       }
 
-      const firestoreListings = snap.docs
-        .map((d) => d.data() as Listing)
-        .filter((l) => l.status === 'live');
-
-      // Sort Firestore live listings by newest first so real community uploads lead the feed
-      const sortedFirestore = [...firestoreListings].sort(
+      const firestoreLive = Array.from(firestoreMap.values()).filter((l) => l.status === 'live');
+      const sortedFirestore = [...firestoreLive].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
 
-      // Real community seller listings from Cloud Firestore TAKE TOP PRIORITY at the front!
-      const localListings = mockFeeds.freshFromSellers;
+      // Helper to merge and replace with Firestore edited copies
+      const syncWithFirestore = (list: Listing[]) =>
+        list
+          .filter((l) => !deletedSet.has(l.id))
+          .map((l) => firestoreMap.get(l.id) ?? l)
+          .filter((l) => l.status === 'live');
+
       const mergedListings = deduplicateListings([
         ...sortedFirestore,
-        ...localListings,
-      ]);
+        ...syncWithFirestore(mockFeeds.freshFromSellers),
+      ]).filter((l) => !deletedSet.has(l.id) && l.status === 'live');
 
       return {
         freshFromSellers: mergedListings.slice(0, 16),
-        forYou: deduplicateListings([...sortedFirestore, ...mockFeeds.forYou]).slice(0, 8),
-        trending: deduplicateListings([...mergedListings].sort((a, b) => b.popularity - a.popularity)).slice(0, 8),
-        rentSpotlight: deduplicateListings(mergedListings.filter((l) => l.kind === 'rent')).slice(0, 8),
+        forYou: deduplicateListings([...sortedFirestore, ...syncWithFirestore(mockFeeds.forYou)])
+          .filter((l) => !deletedSet.has(l.id) && l.status === 'live')
+          .slice(0, 8),
+        trending: deduplicateListings(
+          [...mergedListings].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+        )
+          .filter((l) => !deletedSet.has(l.id) && l.status === 'live')
+          .slice(0, 8),
+        rentSpotlight: deduplicateListings(mergedListings.filter((l) => l.kind === 'rent'))
+          .filter((l) => !deletedSet.has(l.id) && l.status === 'live')
+          .slice(0, 8),
         bundles: mockFeeds.bundles,
       };
     } catch {
-      return mockFeeds;
+      return {
+        freshFromSellers: mockFeeds.freshFromSellers.filter((l) => !deletedSet.has(l.id)),
+        forYou: mockFeeds.forYou.filter((l) => !deletedSet.has(l.id)),
+        trending: mockFeeds.trending.filter((l) => !deletedSet.has(l.id)),
+        rentSpotlight: mockFeeds.rentSpotlight.filter((l) => !deletedSet.has(l.id)),
+        bundles: mockFeeds.bundles,
+      };
     }
   },
 
   async forYou(activity: ActivitySignals): Promise<Listing[]> {
-    const mockForYou = await catalogMock.forYou(activity);
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    try {
+      const delSnap = await getDocs(collection(firestore, 'deleted_listings'));
+      if (!delSnap.empty) {
+        delSnap.docs.forEach((d) => deletedSet.add(d.id));
+      }
+      db.set('deleted_listings', Array.from(deletedSet));
+    } catch {}
+
+    const mockForYou = (await catalogMock.forYou(activity)).filter((l) => !deletedSet.has(l.id));
+
     try {
       const col = collection(firestore, 'listings');
       const snap = await getDocs(col);
@@ -325,31 +433,37 @@ export const catalogFirebase: CatalogContract = {
 
       const firestoreListings = snap.docs
         .map((d) => d.data() as Listing)
-        .filter((l) => l.status === 'live');
+        .filter((l) => l.status === 'live' && !deletedSet.has(l.id));
 
-      // Match Firestore listings against user signals
       const matchedFirestore = firestoreListings.filter((l) => {
-        const catMatch = activity.viewedCategories.length === 0 || activity.viewedCategories.includes(l.category);
-        const occMatch = activity.viewedOccasions.length === 0 || l.occasions.some((o) => activity.viewedOccasions.includes(o));
+        const catMatch =
+          activity.viewedCategories.length === 0 || activity.viewedCategories.includes(l.category);
+        const occMatch =
+          activity.viewedOccasions.length === 0 ||
+          l.occasions.some((o) => activity.viewedOccasions.includes(o));
         return catMatch || occMatch;
       });
 
-      // Real community items take priority in recommendations
-      return deduplicateListings([
-        ...matchedFirestore,
-        ...mockForYou,
-      ]).slice(0, 8);
+      return deduplicateListings([...matchedFirestore, ...mockForYou])
+        .filter((l) => !deletedSet.has(l.id) && l.status === 'live')
+        .slice(0, 8);
     } catch {
-      return deduplicateListings(mockForYou).slice(0, 8);
+      return deduplicateListings(mockForYou)
+        .filter((l) => !deletedSet.has(l.id))
+        .slice(0, 8);
     }
   },
 
   async similarByImage(file: File): Promise<Listing[]> {
-    return catalogMock.similarByImage(file);
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    const items = await catalogMock.similarByImage(file);
+    return items.filter((l) => !deletedSet.has(l.id));
   },
 
   async relatedTo(id: string): Promise<Listing[]> {
-    return catalogMock.relatedTo(id);
+    const deletedSet = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    const items = await catalogMock.relatedTo(id);
+    return items.filter((l) => !deletedSet.has(l.id) && l.status === 'live');
   },
 
   async getBundles(): Promise<Bundle[]> {

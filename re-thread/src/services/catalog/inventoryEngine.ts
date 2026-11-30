@@ -622,7 +622,8 @@ export function autoInjectRefreshDrop(): Listing | null {
   if (typeof window === 'undefined') return null;
 
   try {
-    const existing = db.get<any[]>('listings') ?? [];
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    const existing = (db.get<any[]>('listings') ?? []).filter((l) => !deleted.has(l.id));
 
     // Strictly identify real user-uploaded items
     const userUploadedListings = existing.filter((l) =>

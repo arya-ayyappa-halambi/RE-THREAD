@@ -235,6 +235,10 @@ export const sellingMock: SellingContract = {
       log.info('sellingMock', `Listing ${id} not found in local cache during delete, skipping local filter.`);
     }
 
+    // Record persistent tombstone so listing never returns on refresh
+    const deleted = db.get<string[]>('deleted_listings') ?? [];
+    db.set('deleted_listings', [...new Set([...deleted, id])]);
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rethread:inventory_updated', { detail: [] }));
     }

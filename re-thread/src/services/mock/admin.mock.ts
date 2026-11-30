@@ -116,8 +116,9 @@ export const adminMock: AdminContract = {
 
   async flaggedListings(): Promise<Listing[]> {
     await simulateLatency();
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
     const listings = db.get<Listing[]>('listings') ?? [];
-    return listings.filter((l) => l.status === 'flagged' || l.status === 'pending-ai');
+    return listings.filter((l) => !deleted.has(l.id) && (l.status === 'flagged' || l.status === 'pending-ai'));
   },
 
   async decideListing(listingId: string, decision: ListingDecision): Promise<Listing> {

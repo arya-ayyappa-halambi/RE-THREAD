@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
-import { selling, seller, aiCheck, db } from '@/services';
+import { selling, seller, catalog, aiCheck, db } from '@/services';
 import type { SellerProfile, Order, User } from '@/shared/types';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -333,6 +333,39 @@ describe('Phase 8: Selling & Seller Dashboard Acceptance Criteria', () => {
       db.set('session', adminUser.id);
 
       await expect(selling.deleteListing('non-existent-id')).resolves.toBeUndefined();
+    });
+
+    it('records persistent tombstone in deleted_listings so deleted items never return on refresh', async () => {
+      useAuthStore.getState().setUser(sellerUser);
+      db.set('session', sellerUser.id);
+      db.set('users', [sellerUser, adminUser, strangerUser]);
+
+      const item = await selling.createListing({
+        kind: 'sale',
+        title: 'Temporary Party Dress',
+        price: 1500,
+      });
+
+      // Verify item exists
+      const foundBefore = await catalog.getListing(item.id);
+      expect(foundBefore.id).toBe(item.id);
+
+      // Delete the listing
+      await selling.deleteListing(item.id);
+
+      // Verify tombstone is recorded
+      const deletedTombstones = db.get<string[]>('deleted_listings') ?? [];
+      expect(deletedTombstones).toContain(item.id);
+
+      // Simulate a browser refresh where seed or local storage might try to re-insert the listing
+      db.set('listings', [item]); // Simulate stale local storage!
+
+      // getListing must still reject it as deleted
+      await expect(catalog.getListing(item.id)).rejects.toThrow();
+
+      // search must exclude it completely
+      const searchRes = await catalog.search({ q: 'Temporary Party Dress' });
+      expect(searchRes.items.some((l) => l.id === item.id)).toBe(false);
     });
   });
 });

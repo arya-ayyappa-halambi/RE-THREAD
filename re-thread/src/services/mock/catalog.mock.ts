@@ -29,8 +29,9 @@ export const catalogMock: CatalogContract = {
     const listings = db.get<Listing[]>('listings') ?? [];
     const sellers = db.get<SellerProfile[]>('sellers') ?? [];
     const sellerMap = new Map(sellers.map((s) => [s.id, s]));
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
 
-    let items = listings.filter((l) => l.status === 'live');
+    let items = listings.filter((l) => l.status === 'live' && !deleted.has(l.id));
 
     // Keyword matching
     if (params.q) {
@@ -202,23 +203,27 @@ export const catalogMock: CatalogContract = {
 
   async getListing(id: string): Promise<Listing> {
     await simulateLatency();
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    if (deleted.has(id)) throw new AppError('not-found', `Listing ${id} not found.`);
     const listings = db.get<Listing[]>('listings') ?? [];
-    const listing = listings.find((l) => l.id === id);
+    const listing = listings.find((l) => l.id === id && !deleted.has(l.id));
     if (!listing) throw new AppError('not-found', `Listing ${id} not found.`);
     return listing;
   },
 
   async getListingByCode(code: string): Promise<Listing> {
     await simulateLatency();
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
     const listings = db.get<Listing[]>('listings') ?? [];
-    const listing = listings.find((l) => l.code === code);
+    const listing = listings.find((l) => l.code === code && !deleted.has(l.id));
     if (!listing) throw new AppError('not-found', `Listing code ${code} not found.`);
     return listing;
   },
 
   async homeFeeds(): Promise<HomeFeeds> {
     await simulateLatency();
-    const allLive = (db.get<Listing[]>('listings') ?? []).filter((l) => l.status === 'live');
+    const deleted = new Set<string>(db.get<string[]>('deleted_listings') ?? []);
+    const allLive = (db.get<Listing[]>('listings') ?? []).filter((l) => l.status === 'live' && !deleted.has(l.id));
     const userUploaded = allLive.filter((l: any) =>
       Boolean(l.isUserCreated) ||
       l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||

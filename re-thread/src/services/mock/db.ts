@@ -42,13 +42,17 @@ export const db = {
       let savedUserListings: any[] = [];
       let savedUsers: any[] = [];
       let savedSession: any = null;
+      let savedDeleted: string[] = [];
 
       if (preserveUserContent) {
+        savedDeleted = db.get<string[]>('deleted_listings') ?? [];
         const currentListings = db.get<any[]>('listings') ?? [];
         savedUserListings = currentListings.filter((l) =>
-          Boolean(l.isUserCreated) ||
-          l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
-          (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya', 'seller-rohan', 'seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo-house', 'seller-festive-closet'].includes(l.sellerId) && !l.sellerId.endsWith('-boutique'))
+          !savedDeleted.includes(l.id) && (
+            Boolean(l.isUserCreated) ||
+            l.images?.some((img: string) => img.includes('cloudinary.com') || img.startsWith('blob:') || img.startsWith('data:')) ||
+            (l.sellerId && !['seller-kavya', 'seller-priya', 'seller-rahul', 'seller-ananya', 'seller-rohan', 'seller-thread-co', 'seller-heritage-silk', 'seller-tuxedo-house', 'seller-festive-closet'].includes(l.sellerId) && !l.sellerId.endsWith('-boutique'))
+          )
         );
         const currentUsers = db.get<any[]>('users') ?? [];
         savedUsers = currentUsers.filter((u) => u.id !== 'user-aarav' && u.id !== 'user-kavya' && u.id !== 'user-admin');
@@ -75,6 +79,11 @@ export const db = {
         }
         if (savedSession) {
           db.set('session', savedSession);
+        }
+        if (savedDeleted.length > 0) {
+          db.set('deleted_listings', savedDeleted);
+          const all = db.get<any[]>('listings') ?? [];
+          db.set('listings', all.filter((l) => !savedDeleted.includes(l.id)));
         }
       }
 
