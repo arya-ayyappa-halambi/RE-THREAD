@@ -5,7 +5,7 @@ import { ROUTES } from '@/config/routes';
 
 export const VerificationStandardsPage: React.FC = () => {
   return (
-    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-12 space-y-12 text-left">
+    <div id="verification" className="max-w-[960px] mx-auto px-4 sm:px-6 py-12 space-y-12 text-left scroll-mt-28">
       {/* Header */}
       <div className="space-y-3 border-b border-line pb-6">
         <Link
@@ -29,7 +29,7 @@ export const VerificationStandardsPage: React.FC = () => {
       </div>
 
       {/* 1. Which AI Models Are Being Used */}
-      <section className="space-y-6">
+      <section id="ai-architecture" className="space-y-6 scroll-mt-28">
         <div className="flex items-center gap-2.5">
           <Cpu className="w-5 h-5 text-ink" />
           <h2 className="text-base uppercase tracking-wider font-semibold text-ink">

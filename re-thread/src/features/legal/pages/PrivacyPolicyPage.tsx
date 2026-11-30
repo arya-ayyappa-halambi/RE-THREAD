@@ -5,7 +5,7 @@ import { ROUTES } from '@/config/routes';
 
 export const PrivacyPolicyPage: React.FC = () => {
   return (
-    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 space-y-10 text-left">
+    <div id="privacy" className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 space-y-10 text-left scroll-mt-28">
       <div className="space-y-3 border-b border-line pb-6">
         <Link
           to={ROUTES.HOME}

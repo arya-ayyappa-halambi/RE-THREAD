@@ -5,7 +5,7 @@ import { ROUTES } from '@/config/routes';
 
 export const TermsOfServicePage: React.FC = () => {
   return (
-    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 space-y-10 text-left">
+    <div id="terms" className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 space-y-10 text-left scroll-mt-28">
       <div className="space-y-3 border-b border-line pb-6">
         <Link
           to={ROUTES.HOME}
@@ -51,7 +51,7 @@ export const TermsOfServicePage: React.FC = () => {
           </ul>
         </section>
 
-        <section className="space-y-3">
+        <section id="return-policy" className="space-y-3 scroll-mt-28">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink flex items-center gap-2">
             <RefreshCw className="w-4 h-4 text-ink" /> 3. Buyer 3-Day Return & Fit Guarantee
           </h2>
@@ -65,7 +65,7 @@ export const TermsOfServicePage: React.FC = () => {
           </ul>
         </section>
 
-        <section className="space-y-3">
+        <section id="rental-terms" className="space-y-3 scroll-mt-28">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-ink" /> 4. Rental Bookings & Security Deposits
           </h2>
@@ -74,7 +74,7 @@ export const TermsOfServicePage: React.FC = () => {
           </p>
         </section>
 
-        <section className="space-y-3">
+        <section id="fee-structure" className="space-y-3 scroll-mt-28">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink">5. Marketplace Fee Structure</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-3 border border-line bg-paper">

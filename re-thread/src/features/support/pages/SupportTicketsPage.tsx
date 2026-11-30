@@ -27,7 +27,7 @@ export const SupportTicketsPage: React.FC = () => {
   });
 
   return (
-    <div data-testid="support-tickets-page" className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div id="faq" data-testid="support-tickets-page" className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6 scroll-mt-28">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-widest text-muted">Resolution Center</span>

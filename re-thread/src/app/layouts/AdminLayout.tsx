@@ -1,5 +1,6 @@
 import { Outlet, NavLink, Link } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
+import { ScrollToTop } from '@/shared/layout';
 import { Shield, CheckSquare, AlertTriangle, MessageSquare, ArrowLeft } from 'lucide-react';
 
 const ADMIN_LINKS = [
@@ -12,6 +13,7 @@ const ADMIN_LINKS = [
 export function AdminLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink font-sans">
+      <ScrollToTop />
       <header className="border-b border-line bg-ink text-paper px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="w-2.5 h-2.5 rounded-full bg-ok animate-pulse" />

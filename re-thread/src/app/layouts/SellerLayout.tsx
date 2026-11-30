@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
+import { ScrollToTop } from '@/shared/layout';
 import {
   LayoutDashboard,
   Tag,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
 export function SellerLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink font-sans">
+      <ScrollToTop />
       {/* Top Header */}
       <header className="border-b border-line bg-mist/60 sticky top-0 z-40 backdrop-blur">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
@@ -82,7 +84,7 @@ export function SellerLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <main id="content" className="flex-1 p-4 sm:p-6 lg:p-8 scroll-mt-28">
         <Outlet />
       </main>
     </div>

@@ -169,7 +169,15 @@ export const Header: React.FC = () => {
           {secondaryCategories.map((cat) => (
             <Link
               key={cat.label}
-              to={cat.href}
+              to={`${cat.href}#content`}
+              onClick={() => {
+                const el = document.getElementById('catalog-browse-page') ?? document.getElementById('content');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                  window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+                }
+              }}
               className={cn(
                 'transition-colors tracking-wide',
                 cat.isSale

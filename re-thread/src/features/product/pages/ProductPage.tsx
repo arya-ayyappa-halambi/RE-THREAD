@@ -153,7 +153,7 @@ export const ProductPage: React.FC = () => {
   }
 
   return (
-    <div data-testid="product-detail-page" className="pb-24 lg:pb-0">
+    <div id="product-page" data-testid="product-detail-page" className="pb-24 lg:pb-0 scroll-mt-28">
       <nav className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 text-[11px] font-mono uppercase tracking-wider text-muted flex items-center gap-2">
         <Link to={ROUTES.BROWSE} className="hover:text-ink transition-colors">Browse</Link>
         <span>/</span>

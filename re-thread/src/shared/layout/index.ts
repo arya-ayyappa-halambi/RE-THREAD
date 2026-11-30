@@ -4,4 +4,5 @@ export * from './MegaMenu';
 export * from './MobileMenu';
 export * from './BottomTabBar';
 export * from './Footer';
+export * from './ScrollToTop';
 

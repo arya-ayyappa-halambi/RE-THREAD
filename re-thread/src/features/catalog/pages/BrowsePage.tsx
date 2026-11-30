@@ -87,8 +87,16 @@ export const BrowsePage: React.FC = () => {
     return 'Browse Catalog';
   };
 
+  // Snap up to top of catalog when filter or category changes
+  useEffect(() => {
+    const el = document.getElementById('catalog-browse-page') ?? document.getElementById('content');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [filters.category, filters.sort, filters.occasion, filters.sale, filters.kind]);
+
   return (
-    <div data-testid="catalog-browse-page" className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
+    <div id="catalog-browse-page" data-testid="catalog-browse-page" className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 scroll-mt-28">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-line gap-4">
         <div>

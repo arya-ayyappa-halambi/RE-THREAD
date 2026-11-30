@@ -30,22 +30,22 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
-                <Link to={ROUTES.AUTH} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.AUTH}#auth`} className="hover:text-ink transition-colors">
                   Log In / Sign Up
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.ORDERS} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.ORDERS}#orders`} className="hover:text-ink transition-colors">
                   Order Tracking
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.RENTALS} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.RENTALS}#rentals`} className="hover:text-ink transition-colors">
                   My Rentals
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.WISHLIST} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.WISHLIST}#wishlist`} className="hover:text-ink transition-colors">
                   Saved Items
                 </Link>
               </li>
@@ -59,56 +59,56 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
-                <Link to={`${ROUTES.STORIES}?tag=Impact`} className="hover:text-ink transition-colors">
-                  Our Impact & Sustainability
+                <Link to={`${ROUTES.STORIES}?tag=Impact#stories`} className="hover:text-ink transition-colors">
+                  Our Impact &amp; Sustainability
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.STORIES} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.STORIES}#stories`} className="hover:text-ink transition-colors">
                   Editorial Stories
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.SELL} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.SELL}#sell`} className="hover:text-ink transition-colors">
                   Sell On RE-thread
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.SELLER_DASHBOARD} className="hover:text-ink transition-colors">
-                  Seller Hub & Boutique Dashboard
+                <Link to={`${ROUTES.SELLER_DASHBOARD}#seller`} className="hover:text-ink transition-colors">
+                  Seller Hub &amp; Boutique Dashboard
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 3: Get Help (Fixed & Fully Functional) */}
+          {/* Column 3: Get Help (Fixed & Fully Functional with Section Anchors) */}
           <div className="md:col-span-3 lg:col-span-3">
             <h4 className="text-xs uppercase tracking-widest font-semibold text-ink mb-4">
               Get Help
             </h4>
             <ul className="space-y-2.5 text-xs text-muted">
               <li>
-                <Link to={ROUTES.SUPPORT} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.SUPPORT}#faq`} className="hover:text-ink transition-colors">
                   Help Center &amp; FAQ
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.TERMS}#return-policy`} className="hover:text-ink transition-colors">
                   Return Policy (3-Day Fit Guarantee)
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.TERMS}#rental-terms`} className="hover:text-ink transition-colors">
                   Rental Terms &amp; Security Escrow
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.VERIFICATION_STANDARDS}#ai-architecture`} className="hover:text-ink transition-colors">
                   AI Verification Architecture
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.SUPPORT_NEW} className="hover:text-ink transition-colors">
+                <Link to={`${ROUTES.SUPPORT_NEW}#grievance`} className="hover:text-ink transition-colors">
                   Report a Grievance (Resolution Center)
                 </Link>
               </li>
@@ -166,16 +166,16 @@ export const Footer: React.FC = () => {
         {/* Legal Row */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <Link to={ROUTES.PRIVACY} className="hover:text-ink transition-colors">
+            <Link to={`${ROUTES.PRIVACY}#privacy`} className="hover:text-ink transition-colors">
               Privacy Policy
             </Link>
-            <Link to={ROUTES.TERMS} className="hover:text-ink transition-colors">
+            <Link to={`${ROUTES.TERMS}#terms`} className="hover:text-ink transition-colors">
               Terms of Service
             </Link>
-            <Link to={ROUTES.VERIFICATION_STANDARDS} className="hover:text-ink transition-colors">
+            <Link to={`${ROUTES.VERIFICATION_STANDARDS}#verification`} className="hover:text-ink transition-colors">
               Verification Standards
             </Link>
-            <Link to={ROUTES.STORIES} className="hover:text-ink transition-colors">
+            <Link to={`${ROUTES.STORIES}#stories`} className="hover:text-ink transition-colors">
               Circular Stories
             </Link>
           </div>

@@ -63,7 +63,7 @@ export const NewTicketPage: React.FC = () => {
   };
 
   return (
-    <div data-testid="new-ticket-page" className="max-w-[700px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div id="grievance" data-testid="new-ticket-page" className="max-w-[700px] mx-auto px-4 sm:px-6 py-8 space-y-6 scroll-mt-28">
       <button
         type="button"
         onClick={() => navigate(ROUTES.SUPPORT)}
