@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { support as supportService, orders as ordersService, catalog, db } from '@/services';
 import type { Order, Listing } from '@/shared/types';
@@ -10,9 +10,12 @@ import {
   Send,
   AlertTriangle,
   ShieldCheck,
-  Camera,
   ShoppingBag,
   ExternalLink,
+  Upload,
+  Plus,
+  X,
+  Eye,
 } from 'lucide-react';
 
 const ISSUE_TYPES = [
@@ -24,6 +27,8 @@ const ISSUE_TYPES = [
 export const NewTicketPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useUIStore();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const [listingsMap, setListingsMap] = useState<Record<string, Listing>>({});
@@ -31,6 +36,7 @@ export const NewTicketPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [requestReturn, setRequestReturn] = useState(true);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -75,16 +81,78 @@ export const NewTicketPage: React.FC = () => {
     };
   }, []);
 
+  const resolveGarmentsForOrder = (order?: Order): Listing[] => {
+    if (!order) return [];
+    const allLocal = db.get<Listing[]>('listings') ?? [];
+
+    // 1. Direct listing IDs from groups
+    const directIds = order.groups.flatMap((g) => g.listingIds).filter(Boolean);
+    const resolvedDirect = directIds
+      .map((id) => listingsMap[id] ?? allLocal.find((l) => l.id === id || l.code === id))
+      .filter(Boolean) as Listing[];
+
+    if (resolvedDirect.length > 0) return resolvedDirect;
+
+    // 2. Check if order code or id matches a listing's code or id
+    const foundByCode = allLocal.filter(
+      (l) => l.code === order.code || l.id === order.id || l.code === order.id
+    );
+    if (foundByCode.length > 0) return foundByCode;
+
+    // 3. Fallback: match by seller & price
+    const foundBySeller = allLocal.filter(
+      (l) => order.groups.some((g) => g.sellerId === l.sellerId) && l.price === order.pricing.items
+    );
+    if (foundBySeller.length > 0) return foundBySeller;
+
+    return [];
+  };
+
   const selectedOrder = orders.find((o) => o.id === selectedOrderId);
-  const selectedListingIds = selectedOrder?.groups.flatMap((g) => g.listingIds) ?? [];
-  const selectedGarments = selectedListingIds
-    .map((id) => listingsMap[id] ?? (db.get<Listing[]>('listings') ?? []).find((l) => l.id === id))
-    .filter(Boolean) as Listing[];
+  const selectedGarments = resolveGarmentsForOrder(selectedOrder);
 
   const primaryListing = selectedGarments[0];
   const isReturnPolicyEnabled = primaryListing?.returnPolicy?.enabled ?? false;
   const returnWindowDays = primaryListing?.returnPolicy?.windowDays ?? 3;
   const isSizeOrFit = issueType === 'size' || issueType === 'fit';
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const remainingSlots = 3 - photos.length;
+    if (remainingSlots <= 0) {
+      addToast({ type: 'warn', message: 'Maximum of 3 evidence photos allowed.' });
+      return;
+    }
+
+    const filesToProcess = Array.from(files).slice(0, remainingSlots);
+
+    filesToProcess.forEach((file) => {
+      if (!file.type.startsWith('image/')) {
+        addToast({ type: 'error', message: `${file.name} is not a valid image file.` });
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        addToast({ type: 'error', message: `${file.name} exceeds 5MB size limit.` });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const result = event.target?.result;
+        if (typeof result === 'string') {
+          setPhotos((prev) => (prev.length < 3 ? [...prev, result] : prev));
+        }
+      };
+      reader.onerror = () => {
+        addToast({ type: 'error', message: `Could not read ${file.name}.` });
+      };
+      reader.readAsDataURL(file);
+    });
+
+    e.target.value = '';
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,13 +203,15 @@ export const NewTicketPage: React.FC = () => {
             className="w-full text-xs border border-line bg-mist/30 px-3 py-2 text-ink focus:outline-none font-mono"
           >
             {orders.map((o) => {
-              const itemIds = o.groups.flatMap((g) => g.listingIds);
-              const items = itemIds.map(
-                (id) => listingsMap[id] ?? (db.get<Listing[]>('listings') ?? []).find((l) => l.id === id)
-              );
-              const titles = items.map((it, idx) => it?.title || `Product #${itemIds[idx]}`);
-              const titleDisplay = titles.length > 0 ? titles.join(', ') : 'Order Garment';
-              const idDisplay = itemIds.length > 0 ? itemIds.join(', ') : o.id;
+              const garments = resolveGarmentsForOrder(o);
+              const titleDisplay =
+                garments.length > 0
+                  ? garments.map((g) => g.title).join(', ')
+                  : (o.groups.flatMap((g) => g.listingIds).join(', ') || 'Garment Item');
+              const idDisplay =
+                garments.length > 0
+                  ? garments.map((g) => g.id).join(', ')
+                  : (o.groups.flatMap((g) => g.listingIds).join(', ') || o.id);
 
               return (
                 <option key={o.id} value={o.id}>
@@ -290,41 +360,80 @@ export const NewTicketPage: React.FC = () => {
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe the measurement mismatch or issue..."
+            placeholder="Describe the measurement mismatch, damage, or wear..."
             className="w-full text-xs border border-line bg-mist/20 p-2.5 text-ink focus:outline-none resize-none"
           />
         </div>
 
+        {/* Real Evidence Photos Upload */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-mono uppercase tracking-wider text-muted">Evidence Photos ({photos.length}/3)</span>
+            <span className="font-mono uppercase tracking-wider text-muted">
+              Evidence Photos ({photos.length}/3)
+            </span>
             {photos.length < 3 && (
               <button
                 type="button"
-                onClick={() => setPhotos((p) => [...p, '/mock/kurta.jpg'])}
-                className="text-[11px] text-ink underline font-mono"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-[11px] text-ink underline font-mono flex items-center gap-1 hover:text-ink/80"
               >
-                + Add Photo
+                <Plus className="w-3 h-3" /> Add Photo
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2">
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFileUpload}
+            className="hidden"
+            data-testid="evidence-file-input"
+          />
+
+          <div className="grid grid-cols-3 gap-3">
             {photos.map((p, i) => (
-              <div key={i} className="w-14 h-14 border border-line bg-mist relative group overflow-hidden">
-                <img src={p} alt="evidence" className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="absolute inset-0 bg-ink/70 text-paper text-[9px] opacity-0 group-hover:opacity-100 flex items-center justify-center"
-                >
-                  Remove
-                </button>
+              <div
+                key={i}
+                className="aspect-square border border-line bg-mist relative group overflow-hidden"
+              >
+                <img src={p} alt={`Evidence ${i + 1}`} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-ink/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewingPhoto(p)}
+                    className="p-1.5 bg-paper/20 hover:bg-paper/40 text-paper rounded text-[10px] flex items-center gap-1 font-mono"
+                    title="View Photo"
+                  >
+                    <Eye className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}
+                    className="p-1.5 bg-danger/80 hover:bg-danger text-paper rounded text-[10px] flex items-center gap-1 font-mono"
+                    title="Remove Photo"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             ))}
-            {photos.length === 0 && (
-              <div className="text-xs text-muted flex items-center gap-1.5 py-1">
-                <Camera className="w-4 h-4" /> <span>Attach photos showing measurements or tags.</span>
-              </div>
+
+            {photos.length < 3 && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={`border border-dashed border-line hover:border-ink hover:bg-mist/30 transition-colors flex flex-col items-center justify-center p-3 text-center ${
+                  photos.length === 0 ? 'col-span-3 py-6' : 'aspect-square'
+                }`}
+              >
+                <Upload className="w-5 h-5 text-muted mb-1" />
+                <span className="text-xs font-medium text-ink">Upload Evidence Photo</span>
+                <span className="text-[10px] text-muted font-mono mt-0.5">
+                  PNG, JPG, WebP up to 5MB ({3 - photos.length} remaining)
+                </span>
+              </button>
             )}
           </div>
         </div>
@@ -333,6 +442,32 @@ export const NewTicketPage: React.FC = () => {
           <Send className="w-4 h-4 mr-1.5" /> Submit Grievance
         </Button>
       </form>
+
+      {/* Lightbox Modal for Photo Zoom */}
+      {viewingPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-ink/80 flex items-center justify-center p-4 backdrop-blur-sm"
+          onClick={() => setViewingPhoto(null)}
+        >
+          <div
+            className="relative max-w-2xl max-h-[90vh] bg-paper p-2 border border-line"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingPhoto(null)}
+              className="absolute -top-3 -right-3 w-7 h-7 bg-ink text-paper rounded-full flex items-center justify-center text-xs shadow-md"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={viewingPhoto}
+              alt="Enlarged evidence"
+              className="max-h-[80vh] w-auto mx-auto object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

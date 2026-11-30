@@ -1,6 +1,6 @@
 import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { firestore } from './config';
-import type { SellerContract, SellerDashboard, EarningsSummary, ReturnDecision } from '../contracts/seller.contract';
+import type { SellerContract, SellerDashboard, EarningsSummary, ReturnDecision, ReturnQueueItem } from '../contracts/seller.contract';
 import type { SellerProfile, Listing, Order, RentalBooking } from '@/shared/types';
 import { AppError } from '@/shared/types';
 import { sellerMock } from '../mock/seller.mock';
@@ -73,7 +73,7 @@ export const sellerFirebase: SellerContract = {
     return sellerMock.rentalsCalendar();
   },
 
-  async returnsQueue(): Promise<{ orderId: string; listingId: string; reason: string; requestedAt: string }[]> {
+  async returnsQueue(): Promise<ReturnQueueItem[]> {
     return sellerMock.returnsQueue();
   },
 

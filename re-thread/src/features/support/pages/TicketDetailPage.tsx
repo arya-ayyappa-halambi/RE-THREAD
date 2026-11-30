@@ -5,7 +5,7 @@ import type { Ticket, Order, Listing } from '@/shared/types';
 import { Button, Badge, Skeleton } from '@/shared/ui';
 import { useUIStore } from '@/stores/ui.store';
 import { ROUTES } from '@/config/routes';
-import { ArrowLeft, Send, ShieldAlert, RotateCcw, CheckCircle2, ShoppingBag, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Send, ShieldAlert, RotateCcw, CheckCircle2, ShoppingBag, ExternalLink, Camera, Eye, X } from 'lucide-react';
 
 export const TicketDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -14,6 +14,7 @@ export const TicketDetailPage: React.FC = () => {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [linkedOrder, setLinkedOrder] = useState<Order | null>(null);
   const [orderGarments, setOrderGarments] = useState<Listing[]>([]);
+  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [escalating, setEscalating] = useState(false);
@@ -245,6 +246,40 @@ export const TicketDetailPage: React.FC = () => {
             ) : null}
           </div>
         )}
+
+        {/* Buyer Uploaded Evidence Photos */}
+        {ticket.photos && ticket.photos.length > 0 && (
+          <div className="pt-3 border-t border-line space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-mono text-muted uppercase tracking-wider">
+              <span className="flex items-center gap-1.5 text-ink font-medium">
+                <Camera className="w-3.5 h-3.5" /> Buyer Evidence Photos ({ticket.photos.length})
+              </span>
+              <span>Click photo to enlarge</span>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {ticket.photos.map((src, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setViewingPhoto(src)}
+                  className="w-16 h-16 sm:w-20 sm:h-20 border border-line bg-mist overflow-hidden cursor-pointer group relative hover:opacity-90 transition-opacity"
+                >
+                  <img
+                    src={src}
+                    alt={`Evidence ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-ink/60 text-paper text-[10px] opacity-0 group-hover:opacity-100 flex items-center justify-center font-mono">
+                    <Eye className="w-3.5 h-3.5 mr-0.5" /> Zoom
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted font-mono">
+              Evidence photos uploaded by buyer for seller review and defect inspection.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Message Thread */}
@@ -287,6 +322,35 @@ export const TicketDetailPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Lightbox Modal for Photo Zoom */}
+      {viewingPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-ink/80 flex items-center justify-center p-4 backdrop-blur-sm"
+          onClick={() => setViewingPhoto(null)}
+        >
+          <div
+            className="relative max-w-3xl max-h-[90vh] bg-paper p-3 border border-line space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between text-xs font-mono pb-2 border-b border-line">
+              <span className="font-medium text-ink uppercase tracking-wider">Buyer Evidence Photo</span>
+              <button
+                type="button"
+                onClick={() => setViewingPhoto(null)}
+                className="w-6 h-6 hover:bg-mist flex items-center justify-center"
+              >
+                <X className="w-4 h-4 text-ink" />
+              </button>
+            </div>
+            <img
+              src={viewingPhoto}
+              alt="Buyer evidence zoomed"
+              className="max-h-[75vh] w-auto mx-auto object-contain border border-line"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

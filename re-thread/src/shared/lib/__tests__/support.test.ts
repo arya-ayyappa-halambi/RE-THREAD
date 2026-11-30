@@ -191,4 +191,39 @@ describe('Phase 9: Profile and Grievances Acceptance Criteria', () => {
     expect(listing?.title).toBe('FabIndia Linen Kurta');
     expect(listing?.id).toBe('list-returnable');
   });
+
+  it('allows buyer to upload evidence photos which are viewable by seller to verify and resolve issues', async () => {
+    const evidenceBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    const ticket = await support.createTicket({
+      orderId: 'order-ret-1',
+      type: 'damaged',
+      description: 'Fabric torn near side seam during transit.',
+      photos: [evidenceBase64],
+    });
+
+    expect(ticket.photos).toHaveLength(1);
+    expect(ticket.photos[0]).toBe(evidenceBase64);
+
+    // Seller checks returns and grievances queue
+    const queue = await seller.returnsQueue();
+    const grievanceItem = queue.find((item) => item.orderId === 'order-ret-1');
+    expect(grievanceItem).toBeDefined();
+    expect(grievanceItem?.photos).toContain(evidenceBase64);
+    expect(grievanceItem?.type).toBe('damaged');
+
+    // Seller verifies evidence and rectifies issue
+    await seller.decideReturn('order-ret-1', {
+      approved: true,
+      reason: 'Damage confirmed in uploaded photo. Refund approved.',
+    });
+
+    const updatedQueue = await seller.returnsQueue();
+    expect(updatedQueue.some((item) => item.orderId === 'order-ret-1')).toBe(false);
+
+    // Ticket reflects seller decision
+    const resolvedTicket = await support.getTicket(ticket.id);
+    expect(resolvedTicket.status).toBe('resolved');
+    expect(resolvedTicket.messages.some((m) => m.from === 'seller' && m.text.includes('Damage confirmed'))).toBe(true);
+  });
 });

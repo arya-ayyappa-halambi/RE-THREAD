@@ -4,10 +4,11 @@ import type {
   SellerDashboard,
   EarningsSummary,
   ReturnDecision,
+  ReturnQueueItem,
   StatementItem,
   StatementProductItem,
 } from '../contracts/seller.contract';
-import type { SellerProfile, Listing, Order, RentalBooking } from '@/shared/types';
+import type { SellerProfile, Listing, Order, RentalBooking, Ticket } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
 import {
@@ -111,18 +112,42 @@ export const sellerMock: SellerContract = {
     return rentals.filter((r) => r.sellerId === ctx.sellerId || r.sellerId === ctx.session);
   },
 
-  async returnsQueue(): Promise<{ orderId: string; listingId: string; reason: string; requestedAt: string }[]> {
+  async returnsQueue(): Promise<ReturnQueueItem[]> {
     await simulateLatency();
-    const returns = db.get<{ orderId: string; listingId: string; reason: string; requestedAt: string }[]>('seller_returns');
+    const returns = db.get<ReturnQueueItem[]>('seller_returns');
     return returns ?? [
-      { orderId: 'ord-ret-101', listingId: 'list-zara-top', reason: 'Size too tight around shoulders', requestedAt: '2026-02-18T10:00:00.000Z' },
+      { orderId: 'ord-ret-101', listingId: 'list-zara-top', reason: 'Size too tight around shoulders', requestedAt: '2026-02-18T10:00:00.000Z', photos: [] },
     ];
   },
 
-  async decideReturn(orderId: string, _decision: ReturnDecision): Promise<void> {
+  async decideReturn(orderId: string, decision: ReturnDecision): Promise<void> {
     await simulateLatency();
     const queue = await this.returnsQueue();
     db.set('seller_returns', queue.filter((q) => q.orderId !== orderId));
+
+    // Also update any matching ticket in database
+    const tickets = db.get<Ticket[]>('tickets') ?? [];
+    const updatedTickets = tickets.map((t) => {
+      if (t.orderId === orderId) {
+        return {
+          ...t,
+          status: (decision.approved ? 'resolved' : 'seller-responded') as Ticket['status'],
+          returnRequest: t.returnRequest
+            ? { ...t.returnRequest, status: (decision.approved ? 'approved' : 'rejected') as any }
+            : undefined,
+          messages: [
+            ...t.messages,
+            {
+              from: 'seller' as const,
+              text: `Seller Decision: ${decision.approved ? 'Approved' : 'Declined'} - ${decision.reason ?? ''}`,
+              at: new Date().toISOString(),
+            },
+          ],
+        };
+      }
+      return t;
+    });
+    db.set('tickets', updatedTickets);
   },
 
   async earnings(): Promise<EarningsSummary> {

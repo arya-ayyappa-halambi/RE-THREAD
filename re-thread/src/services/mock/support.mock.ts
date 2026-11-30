@@ -1,5 +1,6 @@
 import { AppError } from '@/shared/types';
 import type { SupportContract, CreateTicketData } from '../contracts/support.contract';
+import type { ReturnQueueItem } from '../contracts/seller.contract';
 import type { Ticket, Order, Listing, RentalBooking } from '@/shared/types';
 import { simulateLatency } from './latency';
 import { db } from './db';
@@ -38,7 +39,7 @@ export const supportMock: SupportContract = {
     const session = db.get<string>('session');
     const tickets = getTickets();
     if (!session) return tickets;
-    return tickets.filter((t) => t.userId === session || session === 'user-admin');
+    return tickets.filter((t) => t.userId === session || t.sellerId === session || session === 'user-admin');
   },
 
   async getTicket(id: string): Promise<Ticket> {
@@ -104,13 +105,20 @@ export const supportMock: SupportContract = {
     const tickets = getTickets();
     db.set('tickets', [newTicket, ...tickets]);
 
-    if (shouldRequestReturn && data.orderId) {
-      const returns = db.get<{ orderId: string; listingId: string; reason: string; requestedAt: string }[]>('seller_returns') ?? [];
-      returns.push({
+    if (data.orderId) {
+      const returns = db.get<ReturnQueueItem[]>('seller_returns') ?? [];
+      const orders = db.get<Order[]>('orders') ?? [];
+      const order = orders.find((o) => o.id === data.orderId || o.code === data.orderId);
+      const listingId = order?.groups[0]?.listingIds[0] ?? 'listing-s-1';
+
+      returns.unshift({
         orderId: data.orderId,
-        listingId: newTicket.orderId ?? 'item',
+        listingId,
         reason: data.description,
         requestedAt: now,
+        photos: data.photos ?? [],
+        type: data.type,
+        ticketId: newTicket.id,
       });
       db.set('seller_returns', returns);
     }

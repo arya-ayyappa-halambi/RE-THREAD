@@ -49,6 +49,16 @@ export interface EarningsSummary {
   statement: StatementItem[];
 }
 
+export interface ReturnQueueItem {
+  orderId: string;
+  listingId: string;
+  reason: string;
+  requestedAt: string;
+  photos?: string[];
+  type?: string;
+  ticketId?: string;
+}
+
 export interface ReturnDecision {
   approved: boolean;
   reason?: string;
@@ -60,7 +70,7 @@ export interface SellerContract {
   orders(): Promise<Order[]>;
   updateOrderStatus(orderId: string, status: Order['status']): Promise<Order>;
   rentalsCalendar(): Promise<RentalBooking[]>;
-  returnsQueue(): Promise<{ orderId: string; listingId: string; reason: string; requestedAt: string }[]>;
+  returnsQueue(): Promise<ReturnQueueItem[]>;
   decideReturn(orderId: string, decision: ReturnDecision): Promise<void>;
   earnings(): Promise<EarningsSummary>;
   getProfile(id: string): Promise<SellerProfile>;
